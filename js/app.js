@@ -126,7 +126,7 @@ function openSample(id) {
   job++; own = false; pdf = null; name = id; pagerOn(false); marks(); $('err').textContent = ''; setSource(SAMPLES[id][1]());
 }
 function marks() { $('ex').value = SAMPLES[name] && !own ? name : ''; }
-function pagerOn(on) { paper = null; $('scan').textContent = ''; $('pager').hidden = !on; $('savepdf').hidden = !on; $('savepdf').disabled = false; $('save').textContent = on ? 'Download this page (PNG)' : 'Download adapted'; $('exw').hidden = on; }
+function pagerOn(on) { paper = null; $('scan').textContent = ''; $('pager').hidden = !on; $('savepdf').hidden = !on; $('savepdf').disabled = false; $('save').textContent = on ? 'Download this page (PNG)' : 'Download adapted'; }
 const loadScript = u => new Promise((ok, no) => { const s = el('script', { src: u, onload: ok, onerror: () => no(new Error('The PDF reader did not load. Check the connection and try again.')) }); document.head.append(s); });
 async function openFile(f) {
   if (!f) return; const me = ++job; let doc = null; $('err').textContent = 'Opening ' + f.name + '…'; go('compare');
