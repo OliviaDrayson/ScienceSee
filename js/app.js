@@ -393,7 +393,7 @@ function report() {
     const [i, j] = P[k], a = cols[i], b = cols[j];
     return el('li', {}, el('div', { className: 'row', style: 'margin-bottom:6px' }, swatch(a), swatch(b), el('strong', { textContent: C.nameOf(a) + ' and ' + C.nameOf(b) })), meter('Original', before[k]), ...(after ? [meter('Adapted', after[k])] : []));
   }));
-  $('key').replaceChildren(...(now ? cols.map((c, i) => {
+  $('key').replaceChildren(...(!cols.length ? [el('li', { textContent: 'There are no colours to change here.' })] : now ? cols.map((c, i) => {
     const same = C.deltaE(C.rgbToLab(c), C.rgbToLab(now[i])) < 3;
     return el('li', { className: 'row' }, swatch(c), el('span', { textContent: same ? C.nameOf(c) + ' stays the same' : C.nameOf(c) + ' is now' }), ...(same ? [] : [swatch(now[i]), el('span', { textContent: C.nameOf(now[i]) + ' ' + hex(now[i]) })]));
   }) : [el('li', { textContent: 'Colours became separate grey panels.' })]));
@@ -478,7 +478,8 @@ addEventListener('resize', () => src && layout());
 const probe = e => {
   if (!src || (used === 'split' && e.currentTarget.id === 'cr')) return; const r = e.currentTarget.getBoundingClientRect(), x = Math.min(src.width - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * src.width))), y = Math.min(src.height - 1, Math.max(0, Math.floor((e.clientY - r.top) / r.height * src.height)));
   const i = (y * src.width + x) * 4, a = [...src.data.slice(i, i + 3)], b = [...adapted.data.slice(i, i + 3)];
-  $('read').replaceChildren(swatch(a), ` Original: ${C.nameOf(a)} ${hex(a)} `, ...(used === 'split' ? [] : [swatch(b), ` Adapted: ${C.nameOf(b)} ${hex(b)}`]));
+  const hit = (t, c) => el('span', { className: 'hit' }, swatch(c), `${t}: ${C.nameOf(c)} ${hex(c)}`);
+  $('read').replaceChildren(hit('Original', a), ...(used === 'split' ? [] : [hit('Adapted', b)]));
 };
 for (const id of ['cl', 'cr']) { $(id).addEventListener('pointermove', probe); $(id).addEventListener('pointerdown', probe); }
 function download(blob, file) {

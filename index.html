@@ -28,13 +28,16 @@ header :focus-visible,header .file:focus-within{outline-color:#14161c}
 h1{display:flex;align-items:center;gap:10px;margin:0 auto 0 0}h1 img{display:block;flex:none}
 nav{display:flex;gap:4px;font-size:15px}nav a{color:#14161c;text-decoration:none;padding:10px 18px;border-radius:22px;min-height:44px}nav a:hover{background:#e4e9f8}nav a[aria-current]{background:#4059ad;color:#fff;font-weight:600}
 
-.work{background:var(--blue);overflow:hidden}
+.work{background:var(--blue);overflow:clip}
 .ask{color:#fff;padding-bottom:clamp(22px,3vw,38px);display:flex;flex-wrap:wrap;gap:18px 32px;align-items:end;justify-content:space-between}
 .q{flex:1 1 100%;font-size:clamp(28px,4vw,46px);line-height:1.08;font-weight:600;letter-spacing:-.02em}
 .ask .row{flex:1 1 100%}.ask select{width:min(400px,100%);border-color:#fff;font-weight:500}.ask :focus-visible{outline-color:var(--yel)}
 .link{background:none;border-color:transparent;color:#fff;text-decoration:underline;text-underline-offset:3px}.link:not(:disabled):hover{border-color:#fff}
 .card{background:var(--bg);border-radius:20px;padding:clamp(14px,2vw,26px);position:relative;z-index:1}
-.top{justify-content:space-between;margin-bottom:14px}
+.top{justify-content:space-between;margin-bottom:6px;padding-block:8px;background:var(--bg)}
+#read{flex:1 1 0;display:flex;flex-wrap:wrap;gap:2px 20px;align-items:center;justify-content:center;min-height:44px;margin:0;max-width:none;font-size:15px;color:var(--soft)}#read .hit{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;color:var(--ink)}#read .sw{width:22px;height:22px}
+@media(min-height:560px){.top{position:sticky;top:0;z-index:2}}
+@media(max-width:1000px){#read{order:3;flex-basis:100%;justify-content:flex-start;min-height:50px}}
 #test{background:var(--pale);color:#14161c;border-radius:20px;padding:20px 24px;margin-bottom:18px;position:relative;z-index:1}#test a{color:#1f2f73}#test p:last-of-type{margin:0}
 .panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 figure{margin:0}figcaption{font-weight:600;padding-bottom:8px;display:flex;align-items:center;gap:8px}
@@ -46,11 +49,12 @@ canvas{width:100%;height:auto;display:block}
 
 .result{background:var(--yel);color:#14161c}
 .res{font-size:clamp(21px,2.6vw,30px);line-height:1.25;font-weight:500;letter-spacing:-.01em;margin:0 0 10px;max-width:36em}
-#read{min-height:26px;margin:0;color:#2c2a22;max-width:none}#read .sw{border-color:#14161c}
+.result .note{margin:0;color:#2c2a22}
 .note{color:var(--soft);font-size:15px}
 details{border-bottom:1.5px solid var(--line)}details[open]{padding-bottom:22px}
 summary{cursor:pointer;font-weight:600;font-size:20px;padding:16px 0;min-height:44px;list-style:none;display:flex;align-items:center;gap:14px}summary::-webkit-details-marker{display:none}
 summary::before{content:"";width:10px;height:10px;flex:none;margin:0 4px;border:solid var(--fill);border-width:0 3px 3px 0;transform:rotate(-45deg);transition:transform .2s}details[open] summary::before{transform:rotate(45deg)}
+.more h2{font-size:20px;margin:0 0 16px}#dadj{border-top:1.5px solid var(--line);margin-top:28px;padding-top:28px}
 .controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px}
 label.f{display:grid;gap:6px;font-weight:600;font-size:15px}label.f>*{width:100%}label.f>:not(span){font-weight:400}
 input[type=range]{padding:0;accent-color:var(--fill);border:0;background:none}
@@ -104,7 +108,7 @@ h1 a{display:flex;align-items:center;gap:10px}.slim{display:none}
 <strong><span class="mouse">Drag a figure or paper here</span><span class="touch">Add a figure or paper</span></strong><span class="or"><span class="mouse">or <u>click to upload</u></span><span class="touch"><u>Tap to upload</u></span></span>
 <span class="kinds"><b>One figure:</b> PNG, JPEG, WebP or GIF<br><b>A whole paper:</b> PDF, with every page adapted</span></label>
 <div class="row under"><span>Your file stays in your browser and is not sent to a server.</span><button class="link" id="tryex">Try an example figure</button></div>
-<div class="row top"><label class="check"><input type="checkbox" id="vsim">Preview as this reader sees it</label><div class="row zoom" role="group" aria-label="Zoom both pictures"><button id="zout" aria-label="Zoom out">−</button><span id="zv">100%</span><button id="zin" aria-label="Zoom in">+</button><button id="zfit">Fit</button></div></div>
+<div class="row top"><label class="check"><input type="checkbox" id="vsim">Preview as this reader sees it</label><p id="read"><span class="mouse">Point at a picture to name a colour</span><span class="touch">Tap a picture to name a colour</span></p><div class="row zoom" role="group" aria-label="Zoom both pictures"><button id="zout" aria-label="Zoom out">−</button><span id="zv">100%</span><button id="zin" aria-label="Zoom in">+</button><button id="zfit">Fit</button></div></div>
 <div class="panes"><figure><figcaption id="capl">Original</figcaption><div class="pan" id="pl" tabindex="0" aria-label="Original figure"><canvas id="cl"></canvas></div></figure>
 <figure><figcaption id="capr">Adapted</figcaption><div class="pan" id="pr" tabindex="0" aria-label="Adapted figure"><canvas id="cr"></canvas></div></figure></div>
 <div class="row bar"><div class="row" id="pager" hidden><button id="prev" aria-label="Previous page">Back</button><span id="pno"></span><button id="next" aria-label="Next page">Next</button><span id="scan" role="status"></span></div>
@@ -112,13 +116,13 @@ h1 a{display:flex;align-items:center;gap:10px}.slim{display:none}
 <label class="row" id="leadw" hidden>Merged panels<select id="lead"></select></label><div class="row"><button id="save" hidden>Download adapted</button><button id="savepdf" class="main" hidden>Download whole paper (PDF)</button></div></div>
 <p id="err" role="alert"></p></div>
 </div></section>
-<section class="band result"><div class="in"><p class="res" id="rh" role="status"></p><p id="read" class="note">Tap a picture to name a colour. Double-click or pinch to zoom, and drag to move.</p></div></section>
+<section class="band result"><div class="in"><p class="res" id="rh" role="status"></p><p class="note">Double-click or pinch a picture to zoom, and drag to move.</p></div></section>
 <section class="band more"><div class="in">
-<details id="dkey"><summary>What changed</summary><div class="two"><ul class="l" id="key"></ul><div><p class="note" id="rp"></p><ul class="l" id="pairs"></ul></div></div></details>
-<details id="dadj"><summary>Adjust</summary><p class="note" id="why"></p><div class="controls">
+<section id="dkey"><h2>What changed</h2><div class="two"><ul class="l" id="key"></ul><div><p class="note" id="rp"></p><ul class="l" id="pairs"></ul></div></div></section>
+<section id="dadj"><h2>Adjust</h2><p class="note" id="why"></p><div class="controls">
 <label class="f"><span id="sevl">Severity</span><input type="range" id="sev" min="10" max="100" step="5" value="100"></label>
 <label class="f">Method<select id="method"><option value="auto">Choose for me</option><option value="swap">Swap colours (charts)</option><option value="rainbow">Replace rainbow scale (heatmaps)</option><option value="panels">Stain by stain (microscopy figures)</option><option value="fluor">Red to magenta (microscopy)</option><option value="split">Separate channels (microscopy)</option><option value="shift">Shift hues (photos, other)</option><option value="none">No change</option></select></label>
-<label class="f" id="palw">New colours from<select id="pal"></select></label></div></details>
+<label class="f" id="palw">New colours from<select id="pal"></select></label></div></section>
 </div></section></main>
 <main id="vpalettes" hidden><section class="band phead"><div class="in">
 <div><h2>Palettes for your figures</h2><p>These stay clear for all the common types of colour blindness.</p></div>
