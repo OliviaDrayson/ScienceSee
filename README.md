@@ -15,17 +15,6 @@ ScienceSee shows a scientific figure next to a version recoloured for a reader w
 
 Files you open are processed in your browser and are not uploaded.
 
-## Put the page online with GitHub Pages
-
-1. Open this repository on GitHub and go to **Settings**, then **Pages** in the sidebar.
-2. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
-3. Choose the **main** branch and the **/ (root)** folder, then click **Save**.
-4. Wait up to 10 minutes, reload the page, and click **Visit site**.
-
-With a free GitHub account, the repository has to be public for this to work.
-
-To change the site later, upload the changed files to the same place. GitHub updates the page by itself.
-
 ## Files
 
 | Path | What it is |
