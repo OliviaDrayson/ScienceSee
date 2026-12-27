@@ -1,7 +1,7 @@
 {
 const $ = id => document.getElementById(id), C = window.CVD, LIMIT = 10, MAXPX = 2400;
 const hex = C.rgbToHex, rgb = C.hexToRgb;
-const S = { kind: 'd', sev: 100, method: 'auto', pal: 'best', sim: false, sample: 'lines' };
+const S = { kind: 'd', sev: 100, method: 'auto', pal: 'best', sim: false };
 try { Object.assign(S, JSON.parse(localStorage.getItem('sciencesee') || '{}')); } catch {}
 const remember = () => { try { localStorage.setItem('sciencesee', JSON.stringify(S)); } catch {} };
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -74,6 +74,7 @@ const SAMPLES = {
 const hueOf = ([r, g, b]) => Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180 / Math.PI;
 const hueGap = (a, b) => { const d = Math.abs(hueOf(a) - hueOf(b)); return Math.min(d, 360 - d); };
 function setSource(c) {
+  document.body.classList.remove('empty'); // swaps the upload box for the two pictures
   zoom = 1;
   const k = Math.min(1, MAXPX / Math.max(c.width, c.height)), w = Math.max(1, Math.round(c.width * k)), h = Math.max(1, Math.round(c.height * k));
   const [t, g] = canvas(w, h, '#fff'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, w, h);
@@ -106,7 +107,7 @@ function stainsIn(panels) {
   return kinds.filter(k => k[2] > n * .02).map(k => rgbOf(k[1]));
 }
 function openSample(id) {
-  job++; own = false; pdf = null; S.sample = id; name = id; pagerOn(false); remember(); marks(); $('err').textContent = ''; setSource(SAMPLES[id][1]());
+  job++; own = false; pdf = null; name = id; pagerOn(false); marks(); $('err').textContent = ''; setSource(SAMPLES[id][1]());
 }
 function marks() { $('ex').value = SAMPLES[name] && !own ? name : ''; }
 function pagerOn(on) { $('pager').hidden = !on; $('exw').hidden = on; }
@@ -325,13 +326,13 @@ function checkMine() {
 /* ---------- controls ---------- */
 $('ex').append(Object.assign(new Option('Try an example', ''), { disabled: true }), ...Object.entries(SAMPLES).map(([id, [t]]) => new Option('Example: ' + t.toLowerCase(), id)));
 $('ex').addEventListener('change', () => SAMPLES[$('ex').value] && openSample($('ex').value));
+$('tryex').onclick = () => { openSample('lines'); $('ex').focus({ preventScroll: true }); };
 $('testb').onclick = () => { const t = $('test'); t.hidden = !t.hidden; $('testb').setAttribute('aria-expanded', String(!t.hidden)); };
-// Three views, on the hash so each can be linked to. Home is the first.
+// Three views, on the hash so each can be linked to. Compare is the first.
 function go(v) { if (location.hash !== '#' + v) location.hash = v; show(); }
 function show() {
-  const v = ['compare', 'palettes'].find(k => location.hash === '#' + k) || 'home';
-  document.body.classList.toggle('home', v === 'home');
-  for (const k of ['home', 'compare', 'palettes']) $('v' + k).hidden = k !== v;
+  const v = ['palettes', 'about'].find(k => location.hash === '#' + k) || 'compare';
+  for (const k of ['compare', 'palettes', 'about']) $('v' + k).hidden = k !== v;
   for (const a of document.querySelectorAll('nav a')) if (a.hash === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   if (v === 'compare' && src) layout();
 }
@@ -382,7 +383,7 @@ $('save').onclick = () => {
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
   });
 };
-// The home page example, made with the same engine as the Compare page.
+// The About page example, made with the same engine as the Compare page.
 function demo() {
   const red = '#d62728', green = '#2ca02c', [c, g] = canvas(660, 520, '#fff'), r = rng(11);
   g.strokeStyle = '#999'; g.lineWidth = 3; g.beginPath(); g.moveTo(56, 84); g.lineTo(56, 464); g.lineTo(630, 464); g.stroke();
@@ -396,5 +397,5 @@ function demo() {
     k.setAttribute('role', 'img'); k.setAttribute('aria-label', t + ': scatter plot of a treated and a control group'); return el('figure', {}, el('figcaption', { textContent: t }), k);
   }));
 }
-demo(); palettes(); checkMine(); sevText(); openSample(SAMPLES[S.sample] ? S.sample : 'lines');
+demo(); palettes(); checkMine(); sevText();
 }

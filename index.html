@@ -66,13 +66,18 @@ ul.l{list-style:none;padding:0;margin:0}ul.l>li{border-top:1px solid var(--line)
 .strip{display:flex;height:60px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}.strip span{flex:1}
 .foot{background:var(--blue);color:#fff;font-size:15px;text-align:center;padding:18px 16px}
 h1 a{display:flex;align-items:center;gap:10px}.slim{display:none}
-.hero{color:#fff;padding-bottom:clamp(26px,3.4vw,44px);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,3vw,40px) clamp(28px,5vw,72px);align-items:center}.pitch p{font:500 clamp(22px,2.5vw,32px)/1.35 Lexend,sans-serif;letter-spacing:-.01em;margin:0}
-.upload{background:var(--bg);color:var(--ink);border-radius:20px;padding:clamp(20px,2.6vw,32px)}.upload ul{list-style:none;margin:0 0 12px;padding:0}.upload .note{margin:0}.drophint{text-align:center;margin:10px 0 16px}
-.file.big{display:flex;justify-content:center;text-align:center;white-space:normal;min-height:76px;border-radius:38px;padding:14px 24px;font-size:clamp(20px,2vw,24px);line-height:1.2;position:relative}
-.who{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px clamp(28px,5vw,72px);border-top:1.5px solid #ffffff59;padding-top:22px}.who p{margin:0}.who a{color:#fff}.who :focus-visible{outline-color:#fff}
-body.home header .file{display:none}
-@media(hover:none){.drophint{display:none}.upload ul{margin-top:16px}}
-@media(max-width:760px){.hero,.who{grid-template-columns:minmax(0,1fr)}}
+.zone{display:none}body:not(.empty) .intro{display:none}
+.intro{flex:1 1 100%;font:500 clamp(20px,2vw,26px)/1.4 Lexend,sans-serif;max-width:46em;margin:0}
+.empty .q{flex:0 1 auto;font-size:18px;line-height:1.3;letter-spacing:0}.empty .ask{align-items:center;gap:14px 20px;justify-content:flex-start}.empty .ask .row{flex:1 1 400px}
+.empty .card{background:none;padding:0;color:#fff}.empty :is(.top,.panes,.bar),.empty #vcompare :is(.result,.more){display:none}
+.empty .zone{display:grid;place-content:center;justify-items:center;text-align:center;gap:10px;min-height:clamp(320px,50vh,480px);padding:28px 20px;border:3px dashed #ffffffb3;border-radius:24px;background:#ffffff1c;cursor:pointer;transition:background .15s,border-color .15s;position:relative}
+.zone:hover{background:#ffffff2e;border-color:#fff}.zone:focus-within{outline:3px solid var(--yel);outline-offset:4px}
+.zone input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}.zone svg{width:64px;height:64px}
+.zone strong{font:600 clamp(24px,3vw,36px)/1.2 Lexend,sans-serif;letter-spacing:-.01em}.zone u{text-underline-offset:4px}.zone .or{font-size:19px}.zone .kinds{margin-top:10px}.zone .kinds b{font-weight:600}
+.under{display:none}.empty .under{display:flex;justify-content:space-between;margin-top:14px}.touch{display:none}
+@media(hover:none){.touch{display:inline}.mouse{display:none}}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:22px clamp(24px,3vw,44px);margin:26px 0}.types h3{border-top:4px solid var(--fill);padding-top:12px}.types p{margin:0}
+.phead .lead{font-size:19px;margin-top:6px}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.trio figure{display:flex;flex-direction:column;justify-content:space-between}.trio canvas{border:1px solid var(--line)}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px clamp(24px,4vw,56px);margin:22px 0 14px}.stats strong{display:block;font:600 clamp(34px,5vw,56px)/1.1 Lexend,sans-serif;letter-spacing:-.02em;margin-bottom:8px}.result a{color:#1f2f73}.result :focus-visible{outline-color:#14161c}.stats p{max-width:30em}.lede{font-size:18px;margin:0}
 .steps{list-style:none;counter-reset:n;padding:0;margin:26px 0 44px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px clamp(24px,3vw,44px)}.steps li{counter-increment:n}.steps li::before{content:counter(n);display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#4059ad;color:#fff;font:600 22px Lexend,sans-serif;margin-bottom:14px}.steps li:nth-child(2)::before{background:var(--yel);color:#14161c}.steps li:nth-child(3)::before{background:var(--pale);color:#14161c}.steps p,.how p{margin-bottom:10px}
@@ -83,44 +88,23 @@ body.home header .file{display:none}
 @media(max-width:680px){.trio,.stats{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.panes{grid-template-columns:minmax(0,1fr)}.m{grid-template-columns:4em 1fr 8.5em}.ask select{padding-inline:14px 8px;font-size:16px}}
 @media(prefers-reduced-motion:reduce){summary::before{transition:none}}
-</style></head><body class="home">
+</style></head><body class="empty">
 <div id="drop" hidden>Drop to open</div>
-<header class="band"><div class="in"><h1><a href="#home"><img src="images/logo.png" alt="" width="56" height="56"><img src="images/title.png" alt="ScienceSee" width="214" height="30"></a></h1>
-<nav aria-label="Views"><a href="#home">Home</a><a href="#compare">Compare</a><a href="#palettes">Palettes</a></nav>
+<header class="band"><div class="in"><h1><a href="#compare"><img src="images/logo.png" alt="" width="56" height="56"><img src="images/title.png" alt="ScienceSee" width="214" height="30"></a></h1>
+<nav aria-label="Views"><a href="#compare">Compare</a><a href="#palettes">Palettes</a><a href="#about">About</a></nav>
 <label class="file"><span>Open <span class="wide">image or PDF</span><span class="slim">file</span></span><input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"></label></div></header>
-<main id="vhome">
+<main id="vcompare">
 <section class="band work"><div class="in">
-<div class="hero"><div class="pitch"><p>ScienceSee recolours scientific figures so they are clear to colour-blind readers. Open a single figure or a whole paper, and see the original and adapted versions side by side.</p></div>
-<div class="upload"><label class="file big"><span>Upload a figure or paper</span><input type="file" id="file2" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" aria-describedby="uphint"></label>
-<div id="uphint"><p class="drophint">or drop a file anywhere on this page</p>
-<ul><li><strong>One figure:</strong> PNG, JPEG, WebP or GIF</li><li><strong>A whole paper:</strong> PDF, adapted page by page</li></ul>
-<p class="note">Your file stays in your browser and is not sent to a server.</p></div></div>
-<div class="who"><div><h3>If you’re colour-blind</h3><p>Open a paper you’re reading and get colours you can tell apart. <a href="#compare">Try an example figure</a></p></div>
-<div><h3>If you make or share science</h3><p>Check how your figures look to colour-blind readers, and make them more accessible. <a href="#palettes">Browse palettes</a></p></div></div></div>
-<div class="card"><div class="trio" id="demo"></div>
-<p class="note" style="margin:14px 0 0;max-width:none">Made-up data. The reader here has the strongest form of the most common type, weak green vision. The new colours come from the Tol muted palette.</p></div>
-</div></section>
-<section class="band result"><div class="in"><h2>Why it’s needed</h2>
-<div class="stats"><div><strong>1 in 12 men</strong><p>of European descent has a red-green colour deficiency, and about 1 in 250 women. <a href="https://pubmed.ncbi.nlm.nih.gov/22472762/">Birch, 2012</a></p></div>
-<div><strong>1 in 8 images</strong><p>in a sample of nearly 5,000 from the journal eLife was judged hard to read for people with deuteranopia, the strongest form of weak green vision. <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11390107/">Stevens and colleagues, 2024</a></p></div></div>
-<p class="lede">If two groups in a chart look the same, a reader can miss the result or misread it. ScienceSee helps with papers that are already out, and helps authors avoid the problem in new ones.</p></div></section>
-<section class="band"><div class="in"><h2>How it works</h2>
-<ol class="steps"><li><h3>Open a figure</h3><p>Choose an image of one figure, or a whole paper as a PDF. It is processed in your browser and is not uploaded.</p></li>
-<li><h3>Say how you see colour</h3><p>Pick your type from the list. If you don’t know it, the Compare page links to a free test.</p></li>
-<li><h3>Compare the two versions</h3><p>Zoom into both together, tap a spot to name its colour, and download the adapted figure.</p></li></ol>
-<div class="two how"><div><h3>What happens to the colours</h3><ul class="l">
-<li><strong>Charts:</strong> colours you would confuse are swapped for ones that stay apart.</li>
-<li><strong>Heatmaps:</strong> rainbow scales are smoothed, and each value keeps its place on the scale.</li>
-<li><strong>Microscopy:</strong> each stain gets a clearer colour. Merged images are harder, because the stains are already mixed.</li></ul></div>
-<div><h3>What happens to the data</h3><p>Only the colours in the picture change. Lines, points and shapes stay where they were, and nothing is measured or plotted again.</p><p>The tool sees the picture and not the numbers behind it, so check anything important against the original.</p></div></div>
-</div></section></main>
-<main id="vcompare" hidden>
-<section class="band work"><div class="in">
-<div class="ask"><label class="q" for="kind">How does the reader see colour?</label><div class="row"><select id="kind"><option value="d">Red-green, weak green (most common)</option><option value="p">Red-green, weak red</option><option value="t">Blue-yellow (rare)</option><option value="m">No colour at all (very rare)</option><option value="all">Not sure, or several readers</option></select><button class="link" id="testb" aria-expanded="false" aria-controls="test">Find your type</button></div></div>
+<div class="ask"><p class="intro">ScienceSee recolours scientific figures so they are clear to colour-blind readers. Use it to read a paper, or to make your own figures more accessible.</p><label class="q" for="kind">How does the reader see colour?</label><div class="row"><select id="kind"><option value="d">Red-green, weak green (most common)</option><option value="p">Red-green, weak red</option><option value="t">Blue-yellow (rare)</option><option value="m">No colour at all (very rare)</option><option value="all">Not sure, or several readers</option></select><button class="link" id="testb" aria-expanded="false" aria-controls="test">Find your type</button></div></div>
 <div id="test" hidden><h3>Find your type</h3>
 <p><a href="https://enchroma.com/pages/test">EnChroma’s free test</a> scores your red, green and blue vision. Pick the option above that matches your lowest score. EnChroma also sells glasses for colour blindness.</p>
 <p>Online tests are only a guide. An optician can test you properly, and <a href="https://nidirect.gov.uk/node/12577">nidirect explains how</a>.</p></div>
-<div class="card"><div class="row top"><label class="check"><input type="checkbox" id="vsim">Preview as this reader sees it</label><div class="row zoom" role="group" aria-label="Zoom both pictures"><button id="zout" aria-label="Zoom out">−</button><span id="zv">100%</span><button id="zin" aria-label="Zoom in">+</button><button id="zfit">Fit</button></div></div>
+<div class="card"><label class="zone"><input type="file" id="file2" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf">
+<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 42V10M19 23l13-13 13 13M8 42v8a6 6 0 0 0 6 6h36a6 6 0 0 0 6-6v-8"/></svg>
+<strong><span class="mouse">Drag a figure or paper here</span><span class="touch">Add a figure or paper</span></strong><span class="or"><span class="mouse">or <u>click to upload</u></span><span class="touch"><u>Tap to upload</u></span></span>
+<span class="kinds"><b>One figure:</b> PNG, JPEG, WebP or GIF<br><b>A whole paper:</b> PDF, adapted page by page</span></label>
+<div class="row under"><span>Your file stays in your browser and is not sent to a server.</span><button class="link" id="tryex">Try an example figure</button></div>
+<div class="row top"><label class="check"><input type="checkbox" id="vsim">Preview as this reader sees it</label><div class="row zoom" role="group" aria-label="Zoom both pictures"><button id="zout" aria-label="Zoom out">−</button><span id="zv">100%</span><button id="zin" aria-label="Zoom in">+</button><button id="zfit">Fit</button></div></div>
 <div class="panes"><figure><figcaption id="capl">Original</figcaption><div class="pan" id="pl" tabindex="0" aria-label="Original figure"><canvas id="cl"></canvas></div></figure>
 <figure><figcaption id="capr">Adapted</figcaption><div class="pan" id="pr" tabindex="0" aria-label="Adapted figure"><canvas id="cr"></canvas></div></figure></div>
 <div class="row bar"><div class="row" id="pager" hidden><button id="prev" aria-label="Previous page">Back</button><span id="pno"></span><button id="next" aria-label="Next page">Next</button></div>
@@ -129,13 +113,12 @@ body.home header .file{display:none}
 <p id="err" role="alert"></p></div>
 </div></section>
 <section class="band result"><div class="in"><p class="res" id="rh" role="status"></p><p id="read" class="note">Tap a picture to name a colour. Double-click or pinch to zoom, and drag to move.</p></div></section>
-<section class="band"><div class="in">
+<section class="band more"><div class="in">
 <details id="dkey"><summary>What changed</summary><div class="two"><ul class="l" id="key"></ul><div><p class="note" id="rp"></p><ul class="l" id="pairs"></ul></div></div></details>
 <details id="dadj"><summary>Adjust</summary><p class="note" id="why"></p><div class="controls">
 <label class="f"><span id="sevl">Severity</span><input type="range" id="sev" min="10" max="100" step="5" value="100"></label>
 <label class="f">Method<select id="method"><option value="auto">Choose for me</option><option value="swap">Swap colours (charts)</option><option value="rainbow">Replace rainbow scale (heatmaps)</option><option value="panels">Stain by stain (microscopy figures)</option><option value="fluor">Red to magenta (microscopy)</option><option value="split">Separate channels (microscopy)</option><option value="shift">Shift hues (photos, other)</option><option value="none">No change</option></select></label>
 <label class="f" id="palw">New colours from<select id="pal"></select></label></div></details>
-<details><summary>About</summary><p>The preview shows an average reader. It uses the <a href="https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html">Machado 2009 model</a> for red-green types and the Brettel 1997 model for blue-yellow. The page only knows the colours in the picture, so check anything important against the original data. “Easily confused” means a CIEDE2000 colour difference under 10, a working value chosen for this tool.</p><p>Files you open are processed in your browser and are not uploaded.</p></details>
 </div></section></main>
 <main id="vpalettes" hidden><section class="band phead"><div class="in">
 <div><h2>Palettes for your figures</h2><p>These stay clear for all the common types of colour blindness.</p></div>
@@ -144,6 +127,45 @@ body.home header .file{display:none}
 <h3>For groups and categories</h3><ul class="l" id="pals"></ul>
 <h3 style="margin-top:32px">For heatmaps</h3><ul class="l" id="maps"></ul>
 <details style="margin-top:32px"><summary>Check your own colours</summary><label for="mine">Paste hex codes</label><textarea id="mine">#d62728 #2ca02c #1f77b4 #9467bd</textarea><div class="row" id="mineout" style="margin-top:12px" role="status"></div></details>
+</div></section></main>
+<main id="vabout" hidden><section class="band phead"><div class="in"><div><h2>About ScienceSee</h2>
+<p class="lead">ScienceSee recolours figures so colour-blind readers can tell the colours apart. It is for colour-blind people reading science, and for anyone who wants to make their own science more accessible.</p></div></div></section>
+<section class="band"><div class="in"><h2>How to use it</h2>
+<ol class="steps"><li><h3>Say how the reader sees colour</h3><p>On the <a href="#compare">Compare</a> page, pick a type from the list. If you are checking your own figure for other people, choose “Not sure, or several readers”.</p></li>
+<li><h3>Add a figure or a paper</h3><p>Drag a file onto the box, or click to choose one. Use an image for a single figure, or a PDF for a whole paper and move through its pages.</p></li>
+<li><h3>Compare and download</h3><p>The original and adapted versions appear side by side. Download the adapted figure, or the PDF page you are on, as a PNG.</p></li></ol>
+<div class="two how"><div><h3>Useful extras</h3><ul class="l">
+<li><strong>Preview as this reader sees it</strong> shows both versions through the reader’s eyes.</li>
+<li><strong>Zoom</strong> with the buttons, a double-click or a pinch. Both pictures move together.</li>
+<li><strong>Name a colour</strong> by pointing at it or tapping it.</li>
+<li><strong>Adjust</strong> lets you change the severity, the method and the new colours.</li></ul></div>
+<div><h3>Making a new figure?</h3><p>Start with colours that already work. The <a href="#palettes">Palettes</a> page has sets to copy as hex codes, Python or R, and can check colours you already use.</p><p>Colour works best with a second cue, such as direct labels, different line styles or marker shapes.</p></div></div>
+</div></section>
+<section class="band result"><div class="in"><h2>Why it matters</h2>
+<div class="stats"><div><strong>1 in 12 men</strong><p>of European descent has a red-green colour deficiency, and about 1 in 250 women. <a href="https://pubmed.ncbi.nlm.nih.gov/22472762/">Birch, 2012</a></p></div>
+<div><strong>1 in 8 images</strong><p>in a sample of nearly 5,000 from the journal eLife was judged hard to read for people with deuteranopia, the strongest form of weak green vision. <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11390107/">Stevens and colleagues, 2024</a></p></div></div>
+<p class="lede">If two groups in a chart look the same, a reader can miss the result or misread it.</p></div></section>
+<section class="band"><div class="in"><h2>What colour blindness is</h2>
+<p>Most people see colour with three kinds of cone cell in the eye. In colour blindness, also called colour vision deficiency, one kind is missing or works differently, so some colours look alike. Very few colour-blind people see no colour at all.</p>
+<p>It often runs in families, but it can also start later in life because of an eye condition, another illness or a medicine. The <a href="https://www.nhs.uk/conditions/colour-vision-deficiency/">NHS</a> and the <a href="https://www.nei.nih.gov/eye-health-information/eye-conditions-and-diseases/color-blindness">National Eye Institute</a> have more information.</p>
+<div class="types"><div><h3>Weak green</h3><p>Deuteranomaly or deuteranopia. The most common type. Reds, greens and browns can look alike.</p></div>
+<div><h3>Weak red</h3><p>Protanomaly or protanopia. Reds and greens can look alike, and reds look darker, so red on black is hard to see.</p></div>
+<div><h3>Blue-yellow</h3><p>Tritanomaly or tritanopia. Rare. Blue can look like green, and yellow can look like pink.</p></div>
+<div><h3>No colour</h3><p>Achromatopsia. Very rare. Only light and dark can be told apart.</p></div></div>
+<h3 style="margin-top:36px">What it looks like in a chart</h3>
+<div class="trio" id="demo"></div>
+<p class="note" style="margin:14px 0 0;max-width:none">Made-up data. The reader here has the strongest form of the most common type, weak green vision. The new colours come from the Tol muted palette.</p>
+<h3 style="margin-top:36px">Find your type</h3>
+<p><a href="https://enchroma.com/pages/test">EnChroma’s free test</a> is a quick guide. EnChroma also sells glasses for colour blindness. An optician can test you properly, and <a href="https://nidirect.gov.uk/node/12577">nidirect explains how</a>.</p>
+</div></section>
+<section class="band" style="padding-top:0"><div class="in"><h2>How the colours are changed</h2>
+<div class="two" style="margin-top:22px"><ul class="l">
+<li><strong>Charts:</strong> colours the reader would confuse are swapped for ones that stay apart.</li>
+<li><strong>Heatmaps:</strong> rainbow scales are smoothed, and each value keeps its place on the scale.</li>
+<li><strong>Microscopy:</strong> each stain gets a clearer colour. Merged images are harder, because the stains are already mixed.</li></ul>
+<div><p>Only the colours change. Lines, points and shapes stay where they were. The tool sees the picture and not the numbers behind it, so check anything important against the original.</p>
+<p>The preview shows an average reader, and people differ. It uses the <a href="https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html">Machado 2009 model</a> for red-green types and the Brettel 1997 model for blue-yellow. “Easily confused” means a CIEDE2000 colour difference under 10, a working value chosen for this tool.</p>
+<p>Files you open are processed in your browser and are not sent to a server.</p></div></div>
 </div></section></main>
 <script src="js/engine.js"></script>
 <script src="js/app.js"></script>
