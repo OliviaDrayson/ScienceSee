@@ -73,30 +73,36 @@ const SAMPLES = {
 /* ---------- loading ---------- */
 const hueOf = ([r, g, b]) => Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180 / Math.PI;
 const hueGap = (a, b) => { const d = Math.abs(hueOf(a) - hueOf(b)); return Math.min(d, 360 - d); };
+// Everything the page needs to know about the colours in one picture.
+function readColours(img) {
+  const { width: w, height: h } = img;
+  // Read colours by picking whole pixels, because smoothing would invent new ones.
+  const st = Math.max(1, Math.round(Math.sqrt(w * h / 350000))), small = [];
+  for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) { const i = (y * w + x) * 4; small.push(img.data[i], img.data[i + 1], img.data[i + 2], 255); }
+  const info = C.analyse(small); info.main = C.mainColours(small);
+  info.panels = C.findPanels(img); const area = info.panels.reduce((t, p) => t + p.w * p.h, 0) / (w * h);
+  info.light = null; info.stains = stainsIn(info.panels, img);
+  for (const p of info.panels) if (!p.single) p.merge = C.matchMerge(img, p, info.panels);
+  if (area > 0.05 && area < 0.85) { // charts and titles around the panels are judged on their own
+    const rest = []; for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) if (!info.panels.some(p => x >= p.x - 1 && x <= p.x + p.w && y >= p.y - 1 && y <= p.y + p.h)) { const i = (y * w + x) * 4; rest.push(img.data[i], img.data[i + 1], img.data[i + 2], 255); }
+    info.light = C.analyse(rest);
+    // Thin text and outlines have many soft-edge tints. Keep one colour for each hue.
+    info.light.peaks = info.light.peaks.filter((p, i, a) => !a.slice(0, i).some(q => C.tint(p.c, q.c)[2] < 34 || hueGap(p.c, q.c) < 28));
+  }
+  return info;
+}
 function setSource(c) {
   document.body.classList.remove('empty'); // swaps the upload box for the two pictures
   zoom = 1;
   const k = Math.min(1, MAXPX / Math.max(c.width, c.height)), w = Math.max(1, Math.round(c.width * k)), h = Math.max(1, Math.round(c.height * k));
   const [t, g] = canvas(w, h, '#fff'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, w, h);
   src = g.getImageData(0, 0, w, h);
-  // Read colours by picking whole pixels, because smoothing would invent new ones.
-  const st = Math.max(1, Math.round(Math.sqrt(w * h / 350000))), small = [];
-  for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) { const i = (y * w + x) * 4; small.push(src.data[i], src.data[i + 1], src.data[i + 2], 255); }
-  info = C.analyse(small); info.main = C.mainColours(small);
-  info.panels = C.findPanels(src); const area = info.panels.reduce((t, p) => t + p.w * p.h, 0) / (w * h);
-  info.light = null; info.stains = stainsIn(info.panels);
-  for (const p of info.panels) if (!p.single) p.merge = C.matchMerge(src, p, info.panels);
-  if (area > 0.05 && area < 0.85) { // charts and titles around the panels are judged on their own
-    const rest = []; for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) if (!info.panels.some(p => x >= p.x - 1 && x <= p.x + p.w && y >= p.y - 1 && y <= p.y + p.h)) { const i = (y * w + x) * 4; rest.push(src.data[i], src.data[i + 1], src.data[i + 2], 255); }
-    info.light = C.analyse(rest);
-    // Thin text and outlines have many soft-edge tints. Keep one colour for each hue.
-    info.light.peaks = info.light.peaks.filter((p, i, a) => !a.slice(0, i).some(q => C.tint(p.c, q.c)[2] < 34 || hueGap(p.c, q.c) < 28));
-  }
+  info = readColours(src);
   update();
 }
 let own = false;
 // Which signal colours the dark panels contain, as [colour, name].
-function stainsIn(panels) {
+function stainsIn(panels, src) {
   const kinds = [['red', 0], ['yellow', 60], ['green', 120], ['cyan', 180], ['blue', 240], ['magenta', 300]].map(k => [...k, 0]); let n = 0;
   for (const p of panels) for (let y = p.y; y < p.y + p.h; y += 3) for (let x = p.x; x < p.x + p.w; x += 3) {
     const i = (y * src.width + x) * 4, r = src.data[i], g = src.data[i + 1], b = src.data[i + 2], m = Math.max(r, g, b), d = m - Math.min(r, g, b);
@@ -110,7 +116,7 @@ function openSample(id) {
   job++; own = false; pdf = null; name = id; pagerOn(false); marks(); $('err').textContent = ''; setSource(SAMPLES[id][1]());
 }
 function marks() { $('ex').value = SAMPLES[name] && !own ? name : ''; }
-function pagerOn(on) { $('pager').hidden = !on; $('exw').hidden = on; }
+function pagerOn(on) { paper = null; $('scan').textContent = ''; $('pager').hidden = !on; $('exw').hidden = on; }
 const loadScript = u => new Promise((ok, no) => { const s = el('script', { src: u, onload: ok, onerror: () => no(new Error('The PDF reader did not load. Check the connection and try again.')) }); document.head.append(s); });
 async function openFile(f) {
   if (!f) return; const me = ++job; let doc = null; $('err').textContent = 'Opening ' + f.name + '…'; go('compare');
@@ -122,7 +128,7 @@ async function openFile(f) {
       }
       // isEvalSupported:false closes CVE-2024-4367 in this version of pdf.js.
       doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise;
-      if (me !== job) return; pdf = doc; page = 1; name = f.name.replace(/\.[^.]+$/, ''); own = true; marks(); pagerOn(true); await showPage(); $('err').textContent = '';
+      if (me !== job) return; pdf = doc; page = 1; name = f.name.replace(/\.[^.]+$/, ''); own = true; marks(); pagerOn(true); await showPage(); $('err').textContent = ''; readPaper(doc);
     } else {
       const bmp = await createImageBitmap(f); if (me !== job) return;
       pdf = null; name = f.name.replace(/\.[^.]+$/, ''); own = true; pagerOn(false); marks(); $('err').textContent = ''; setSource(bmp);
@@ -131,10 +137,25 @@ async function openFile(f) {
     if (me === job || (doc && doc === pdf)) $('err').textContent = e.name === 'PasswordException' ? 'This PDF needs a password, so it could not be opened.' : 'Could not open ' + f.name + '. ' + (e.message || 'Try a PNG, JPEG or PDF.');
   }
 }
+async function drawPage(doc, n) {
+  const p = await doc.getPage(n), v1 = p.getViewport({ scale: 1 }), v = p.getViewport({ scale: 1900 / Math.max(v1.width, v1.height) });
+  const [c, g] = canvas(Math.round(v.width), Math.round(v.height), '#fff'); await p.render({ canvasContext: g, viewport: v }).promise;
+  return [c, g];
+}
+// Read the colours on every page, so a colour can be changed the same way throughout the paper.
+let paper = null;
+async function readPaper(doc) {
+  const pages = [], say = t => { $('scan').textContent = t; }; paper = null;
+  for (let n = 1; n <= doc.numPages && doc.numPages > 1; n++) {
+    if (doc !== pdf) return; say(`Matching colours across the paper, page ${n} of ${doc.numPages}`);
+    try { const [c, g] = await drawPage(doc, n); pages.push(readColours(g.getImageData(0, 0, c.width, c.height))); } catch { /* a page that cannot be drawn has no colours to match */ }
+    await new Promise(r => setTimeout(r));
+  }
+  if (doc !== pdf) return; say(''); paper = { pages, key: '', plan: null }; update();
+}
 async function showPage() {
   const me = ++job; $('pno').textContent = 'Page ' + page + ' of ' + pdf.numPages; $('prev').disabled = page <= 1; $('next').disabled = page >= pdf.numPages;
-  const p = await pdf.getPage(page), v1 = p.getViewport({ scale: 1 }), v = p.getViewport({ scale: 1900 / Math.max(v1.width, v1.height) });
-  const [c, g] = canvas(Math.round(v.width), Math.round(v.height), '#fff'); await p.render({ canvasContext: g, viewport: v }).promise;
+  const [c] = await drawPage(pdf, page);
   if (me === job) setSource(c);
 }
 const turn = d => showPage(page += d).catch(e => { $('err').textContent = 'That page could not be drawn. ' + e.message; });
@@ -150,8 +171,8 @@ function offerPalettes() {
   pal = ok.includes(S.pal) ? S.pal : 'best';
   $('pal').replaceChildren(...ok.map(k => new Option(k === 'best' ? 'Best for this reader' : k[0].toUpperCase() + k.slice(1), k))); $('pal').value = pal;
 }
-const colourSource = () => pal === 'best' ? null : C.PALETTES[pal] ? C.PALETTES[pal].map(rgb).filter(c => Math.max(...c) - Math.min(...c) > 40)
-  : Array.from({ length: Math.max(2, info.peaks.length) }, (_, i, n = Math.max(2, info.peaks.length)) => C.sample(C.MAPS[pal], i / (n - 1) * .94));
+const colourSource = (count = info.peaks.length) => pal === 'best' ? null : C.PALETTES[pal] ? C.PALETTES[pal].map(rgb).filter(c => Math.max(...c) - Math.min(...c) > 40)
+  : Array.from({ length: Math.max(2, count) }, (_, i, n = Math.max(2, count)) => C.sample(C.MAPS[pal], i / (n - 1) * .94));
 // One full-size grey panel for each channel that holds coloured signal, stacked.
 function splitChannels(d) {
   const { width: w, height: h, data } = d, sum = [0, 0, 0];
@@ -165,7 +186,7 @@ function splitChannels(d) {
   return g.getImageData(0, 0, c.width, c.height);
 }
 // Colours this figure is judged on, which pairs of them matter, and the brightness levels to compare them at.
-function judged(how) {
+function judged(how, info) {
   if (how === 'panels') {
     const a = info.light ? info.light.peaks.map(p => p.c) : [], n = a.length;
     return [[...a, ...info.stains], pairsOf([...a, ...info.stains]).filter(([i, j]) => (i < n) === (j < n) && (S.kind !== 'm' || i < n) && typical([i, j], [...a, ...info.stains])), n];
@@ -179,7 +200,7 @@ const typical = ([i, j], cols) => C.deltaE(C.rgbToLab(cols[i]), C.rgbToLab(cols[
 // Stains are compared bright and dim, because most signal in a real image is dim.
 const dim = (c, v) => c.map(x => x * v);
 const apart = (a, b, stain, s) => stain ? Math.min(C.seenDiff(dim(a, .8), dim(b, .8), s), C.seenDiff(dim(a, .45), dim(b, .45), s)) : C.seenDiff(a, b, s);
-const guess = () => info.panels.length && (info.light || info.stains.some(c => c[2])) && info.stains.length > 1 ? 'panels' : C.suggest(info);
+const guess = info => info.panels.length && (info.light || info.stains.some(c => c[2])) && info.stains.length > 1 ? 'panels' : C.suggest(info);
 // The merged panels can show one channel on its own terms, in a colour the author never used.
 const LEADS = [['red', [255, 0, 0]], ['green', [0, 255, 0]], ['blue', [0, 0, 255]], ['cyan', [0, 255, 255]]];
 function offerLead() {
@@ -190,20 +211,57 @@ function offerLead() {
   $('lead').replaceChildren(new Option('All channels', '-1'), ...(list.length < 2 ? [] : list.map(([n, i]) => new Option('Make ' + n + ' stand out', i))));
   $('lead').value = old; if ($('lead').selectedIndex < 0) $('lead').value = '-1';
 }
-let scale = 'rainbow_d';
+const clashes = (how, info, sv) => { const [cs, ps, ns] = judged(how, info); return ps.some(([i, j]) => apart(cs[i], cs[j], i >= ns, sv) < LIMIT); };
+// One set of new colours for a whole paper. A colour changes only if it clashes on some page, and then it changes on all of them.
+function paperPlan() {
+  const key = [S.kind, S.sev, S.method, pal].join(); if (paper.key === key) return paper.plan;
+  const sv = sims(), all = S.method === 'swap' || pal !== 'best', list = [], uses = [];
+  for (const info of paper.pages) {
+    const how = S.method === 'swap' ? 'swap' : guess(info); if (!info.peaks.length || (how !== 'swap' && how !== 'shift')) continue;
+    const clash = clashes(how, info, sv); if (how === 'shift' && clash) continue;
+    const on = new Set();
+    for (const p of info.peaks) {
+      let i = list.findIndex((q, k) => !on.has(k) && Math.hypot(...q.c.map((v, x) => v - p.c[x])) < 24);
+      if (i < 0) i = list.push({ c: p.c, n: 0 }) - 1;
+      list[i].n += p.n; on.add(i);
+    }
+    uses.push({ on, busy: all || clash });
+  }
+  paper.key = key; paper.plan = null;
+  if (uses.some(u => u.busy)) {
+    const order = list.map((_, i) => i).sort((a, b) => list[b].n - list[a].n), busy = order.map(i => uses.some(u => u.busy && u.on.has(i)));
+    // Colours that share a page must stay well apart. Colours that never meet only need to differ a little.
+    const need = order.map(i => order.map(j => Math.max(6, ...uses.map(u => u.on.has(i) && u.on.has(j) ? u.busy ? 20 : 12 : 0))));
+    paper.plan = C.swapPlan(order.map(i => list[i]), sv, colourSource(list.length), 20, null, { target: (i, j) => need[i][j], fixed: i => !busy[i], kin: (i, j) => need[i][j] > 6,
+      weight: i => (1 + uses.filter(u => u.on.has(order[i])).length) / 2 }); // so the colour on the fewest pages gives way
+    paper.plan.peaks = order.map(i => list[i].c);
+  }
+  return paper.plan;
+}
+// The part of the paper's plan that this page uses.
+function pagePlan() {
+  const all = paper && paperPlan(); if (!all) return null;
+  const gap = (p, c) => Math.hypot(...p.c.map((v, x) => v - c[x]));
+  const k = [...new Set(info.peaks.map(p => all.peaks.reduce((b, c, i) => gap(p, c) < gap(p, all.peaks[b]) ? i : b, 0)).filter((i, n) => gap(info.peaks[n], all.peaks[i]) < 24).map(i => all.of[i]))];
+  return k.length ? { from: k.map(i => all.from[i]), to: k.map(i => all.to[i]) } : null;
+}
+let scale = 'rainbow_d', matched = false;
 let fn = c => c, clear = false, stainFn = null, way = 'none';
 function update() {
   if (!src) return;
-  used = S.method === 'auto' ? guess() : S.method; if (used === 'panels' && !info.panels.length) used = C.suggest(info);
+  used = S.method === 'auto' ? guess(info) : S.method; if (used === 'panels' && !info.panels.length) used = C.suggest(info);
   offerLead(); offerPalettes();
-  const lead = +$('lead').value, sv = sims(), [cs, ps, ns] = judged(used);
+  const lead = +$('lead').value, sv = sims();
   // Leave a figure alone when this reader has no trouble with it. Rainbow scales mislead everyone, so they always change.
-  clear = S.method === 'auto' && pal === 'best' && used !== 'rainbow' && !info.panels.some(p => p.merge) && !ps.some(([i, j]) => apart(cs[i], cs[j], i >= ns, sv) < LIMIT);
+  clear = S.method === 'auto' && pal === 'best' && used !== 'rainbow' && !info.panels.some(p => p.merge) && !clashes(used, info, sv);
   if (lead >= 0) { used = 'panels'; clear = false; }
+  const shared = used === 'swap' || (clear && used === 'shift') ? pagePlan() : null;
+  matched = clear && !!shared && shared.from.some((c, i) => c !== shared.to[i]);
+  if (matched) { clear = false; used = 'swap'; }
   way = used; if (clear) used = 'none'; else if (S.method === 'auto' && used === 'fluor' && (S.kind === 't' || S.kind === 'm')) used = 'split';
   scale = C.MAPS[pal] ? pal : C.scaleFor(S.kind);
   plan = null; fn = c => c;
-  if (used === 'swap' && info.peaks.length) { plan = C.swapPlan(info.peaks, sims(), colourSource()); fn = C.swapper(plan); }
+  if (used === 'swap' && info.peaks.length) { plan = shared || C.swapPlan(info.peaks, sims(), colourSource()); fn = C.swapper(plan); }
   else if (used === 'rainbow') fn = C.rainbowTo(scale, info.scale);
   else if (used === 'fluor') fn = C.magentaGreen;
   else if (used === 'shift') fn = C.shifter(S.kind, S.sev);
@@ -265,7 +323,7 @@ const pairsOf = a => a.flatMap((x, i) => a.slice(i + 1).map((y, j) => [i, i + 1 
 const meter = (label, v) => { const i = el('i'), b = el('b'); i.style.width = Math.min(100, v * 2) + '%'; b.style.left = LIMIT * 2 + '%'; return el('div', { className: 'm' }, el('span', { textContent: label }), el('div', { className: 'track' }, i, b), el('span', { textContent: Math.round(v) + (v < LIMIT ? ', confused' : ', distinct') })); };
 function report() {
   const why = WHY[used]; let extra = '';
-  const s = sims(), [cols, P, ns] = judged(used === 'none' ? guess() : used), before = P.map(([i, j]) => apart(cols[i], cols[j], i >= ns, s));
+  const s = sims(), [cols, P, ns] = judged(used === 'none' ? guess(info) : used, info), before = P.map(([i, j]) => apart(cols[i], cols[j], i >= ns, s));
   if (used === 'panels') { const m = info.panels.filter(p => !p.single), k = m.filter(p => p.merge).length; if (k) extra = ` ${k === m.length ? 'The merged panels were' : k + ' of ' + m.length + ' merged panels were'} rebuilt by adding up their separate channel panels, because green plus blue looks the same as cyan in the original merge.`; if (+$('lead').value >= 0) extra += ' In the merged panels, the channel you picked has one strong colour and the others share a quiet one.'; }
   const now = fn ? cols.map((c, i) => i >= ns ? stainFn(c) : fn(c)) : null;
   const after = now ? P.map(([i, j]) => i < ns ? C.seenDiff(now[i], now[j], s) : Math.min(...[.8, .45].map(v => C.seenDiff(stainFn(dim(cols[i], v)), stainFn(dim(cols[j], v)), s)))) : null;
@@ -278,7 +336,7 @@ function report() {
     const k = P.map((_, i) => i).filter(i => v[i] < LIMIT).sort((a, b) => v[a] - v[b]), t = [...new Set(k.map(i => { const [a, b] = P[i].map(j => C.nameOf(cols[j])); return a === b ? 'two shades of ' + a : a + ' with ' + b; }))];
     return t.slice(0, 3).join(', ') + (t.length > 3 ? ` and ${t.length - 3} more` : '');
   };
-  const good = used === 'panels' && info.panels.some(p => p.merge) ? 'This reader can tell the single stains apart, but the merge blends them, so it was rebuilt with clearer colours.' : used === 'rainbow' ? scale.startsWith('rainbow') ? 'The rainbow was smoothed, with softer edges and steps this reader can tell apart more easily.' : 'The rainbow scale was replaced with one whose steps are easier to tell apart.' : clear ? 'This reader can tell these colours apart, so nothing was changed.' : 'This reader can tell these colours apart.';
+  const good = used === 'panels' && info.panels.some(p => p.merge) ? 'This reader can tell the single stains apart, but the merge blends them, so it was rebuilt with clearer colours.' : used === 'rainbow' ? scale.startsWith('rainbow') ? 'The rainbow was smoothed, with softer edges and steps this reader can tell apart more easily.' : 'The rainbow scale was replaced with one whose steps are easier to tell apart.' : clear ? 'This reader can tell these colours apart, so nothing was changed.' : matched ? 'This reader can tell these colours apart. Some were changed to match the rest of the paper.' : 'This reader can tell these colours apart.';
   const li = +$('lead').value, L = li >= 0 && C.nameOf(C.spotlight(S.kind, li)(LEADS[li][1]));
   $('rh').textContent = L ? `In the merged panels, the ${LEADS[li][0]} channel is now ${L} and the others are ${S.kind === 'm' ? 'dimmed' : S.kind === 't' ? 'teal' : 'blue'}.` : !nb ? good : `This reader would confuse ${names(before)}.` + (!after ? ' The adapted version shows each channel in grey.' : na ? ` ${na} ${na === 1 ? 'pair is' : 'pairs are'} still close in the adapted version.` : ' The adapted version fixes that.');
   $('rp').textContent = P.length ? 'The hardest pairs for this reader. Left of the line is easily confused.' : '';

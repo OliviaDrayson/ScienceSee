@@ -229,33 +229,44 @@ const POOL = (() => {
 
 // Replace as few base colours as possible until every pair is distinct for this vision.
 // pool: limit the replacements to these colours (a named palette). Left out, the search is free and may keep originals.
+// rules: for a whole paper. rules.target(i, j) is how far apart peaks i and j must be, rules.fixed(i) keeps peak i as it is,
+// rules.kin(i, j) says whether one may be a tint of the other, and rules.weight(i) is how costly peak i is to change.
 // prefer: maps a base colour to the colour it should become if it can, such as the new colour of the stain it names.
-function swapPlan(peaks, sims, pool = null, target = 20, prefer = null) {
+function swapPlan(peaks, sims, pool = null, target = 20, prefer = null, rules = null) {
   const bases = [], items = [];
-  for (const p of peaks) {
-    let b = bases.findIndex(q => tint(p.c, q)[2] < 12);
+  for (const [i, p] of peaks.entries()) {
+    let b = bases.findIndex((q, k) => tint(p.c, q)[2] < 12 && (!rules || items.every((it, j) => it.b !== k || rules.kin(i, j))));
     if (b < 0) { bases.push(p.c); b = bases.length - 1; }
     items.push({ b, t: tint(p.c, bases[b]), c: p.c });
   }
   const labs = c => [rgbToLab(c), ...sims.map(s => rgbToLab(s(c)))];
+  const held = bases.map((_, b) => !!rules && items.every((it, i) => it.b !== b || rules.fixed(i)));
   const made = (it, B) => it.t[0] === 1 ? B : B.map(v => clamp(it.t[0] * v + it.t[1]));
   const paper = labs([255, 255, 255]), ink = labs([0, 0, 0]);
   const want = bases.map(b => prefer ? prefer(b) : b), orig = want.map(b => rgbToLab(b));
   const gap = (x, y) => { let m = 1e9; for (let i = 0; i < x.length; i++) m = Math.min(m, deltaE(x[i], y[i])); return m; };
   // Thin text and outlines need more contrast with paper than filled bars.
-  const free = prefer ? POOL.filter(c => rgbToLab(c)[0] < 66) : POOL, choices = i => pool && !prefer ? pool : [want[i], ...(pool || free)];
+  const free = prefer ? POOL.filter(c => rgbToLab(c)[0] < 66) : POOL, choices = i => held[i] ? [want[i]] : pool && !prefer ? pool : [want[i], ...(pool || free)];
+  const dear = bases.map((_, b) => rules ? Math.max(...items.map((it, i) => it.b === b ? rules.weight(i) : 0)) : 1);
+  // Only pairs whose colour moved since the last call are measured again.
+  const now = items.map(() => null), L = [], near = items.map(() => []), page = [], known = items.map(() => new Map());
   const cost = set => {
-    const L = items.map(it => labs(made(it, set[it.b]))); let bad = 0;
+    const moved = items.map((it, i) => now[i] !== set[it.b]); let bad = 0;
+    items.forEach((it, i) => {
+      if (!moved[i]) return; const B = now[i] = set[it.b];
+      if (!known[i].has(B)) { const l = labs(made(it, B)); known[i].set(B, [l, Math.max(0, 16 - gap(l, paper)) ** 2 + Math.max(0, 14 - gap(l, ink)) ** 2]); }
+      [L[i], page[i]] = known[i].get(B);
+    });
     for (let i = 0; i < L.length; i++) {
-      for (let j = i + 1; j < L.length; j++) bad += Math.max(0, target - gap(L[i], L[j])) ** 2;
-      if (items[i].t[0] > 0.8) bad += Math.max(0, 16 - gap(L[i], paper)) ** 2 + Math.max(0, 14 - gap(L[i], ink)) ** 2;
+      for (let j = i + 1; j < L.length; j++) { if (moved[i] || moved[j]) near[i][j] = Math.max(0, (rules ? rules.target(i, j) : target) - gap(L[i], L[j])) ** 2; bad += near[i][j]; }
+      if (items[i].t[0] > 0.8) bad += page[i];
     }
-    set.forEach((c, i) => { if (c !== want[i]) bad += 9 + (prefer ? 1 : 0.12) * deltaE(rgbToLab(c), orig[i]); });
+    set.forEach((c, i) => { if (c !== want[i]) bad += (9 + (prefer ? 1 : 0.12) * deltaE(rgbToLab(c), orig[i])) * dear[i]; });
     return bad;
   };
   let best = null, bc = Infinity;
   const starts = pool && !prefer ? [] : [want.slice()], from = pool || free;
-  for (let s = 0; s < 3; s++) starts.push(bases.map((b, i) => from[(i * 3 + s * 5) % Math.min(12, from.length)]));
+  for (let s = 0; s < 3; s++) starts.push(bases.map((b, i) => held[i] ? want[i] : from[(i * 3 + s * 5) % Math.min(12, from.length)]));
   for (const set of starts) {
     let c = cost(set);
     for (let pass = 0; pass < 6; pass++) {
@@ -268,7 +279,7 @@ function swapPlan(peaks, sims, pool = null, target = 20, prefer = null) {
     }
     if (c < bc) { bc = c; best = set.slice(); }
   }
-  return { from: bases, to: best };
+  return { from: bases, to: best, of: items.map(it => it.b) }; // of: which base each peak belongs to
 }
 
 function swapper(plan) {
