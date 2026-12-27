@@ -73,6 +73,15 @@ const SAMPLES = {
 /* ---------- loading ---------- */
 const hueOf = ([r, g, b]) => Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180 / Math.PI;
 const hueGap = (a, b) => { const d = Math.abs(hueOf(a) - hueOf(b)); return Math.min(d, 360 - d); };
+// Every flat colour that covers a real area, including pale or minor ones that are not worth changing on their own.
+function seenIn(data) {
+  const bins = new Map();
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i + 1], b = data[i + 2]; if (Math.max(r, g, b) - Math.min(r, g, b) < 20) continue;
+    const k = r << 16 | g << 8 | b; bins.set(k, (bins.get(k) || 0) + 1);
+  }
+  const min = Math.max(8, data.length / 4 * .00004); return [...bins].filter(e => e[1] >= min).map(([k]) => [k >> 16, k >> 8 & 255, k & 255]);
+}
 // Everything the page needs to know about the colours in one picture.
 function readColours(img) {
   const { width: w, height: h } = img;
@@ -83,9 +92,10 @@ function readColours(img) {
   info.panels = C.findPanels(img); const area = info.panels.reduce((t, p) => t + p.w * p.h, 0) / (w * h);
   info.light = null; info.stains = stainsIn(info.panels, img);
   for (const p of info.panels) if (!p.single) p.merge = C.matchMerge(img, p, info.panels);
-  if (area > 0.05 && area < 0.85) { // charts and titles around the panels are judged on their own
+  info.seen = seenIn(small);
+  if (area > 0.005 && area < 0.85) { // charts and titles around the panels are judged on their own
     const rest = []; for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) if (!info.panels.some(p => x >= p.x - 1 && x <= p.x + p.w && y >= p.y - 1 && y <= p.y + p.h)) { const i = (y * w + x) * 4; rest.push(img.data[i], img.data[i + 1], img.data[i + 2], 255); }
-    info.light = C.analyse(rest);
+    info.light = C.analyse(rest); info.seen = seenIn(rest);
     // Thin text and outlines have many soft-edge tints. Keep one colour for each hue.
     info.light.peaks = info.light.peaks.filter((p, i, a) => !a.slice(0, i).some(q => C.tint(p.c, q.c)[2] < 34 || hueGap(p.c, q.c) < 28));
   }
@@ -199,10 +209,13 @@ function judged(how, info) {
 const typical = ([i, j], cols) => C.deltaE(C.rgbToLab(cols[i]), C.rgbToLab(cols[j])) >= 20;
 // Stains are compared bright and dim, because most signal in a real image is dim.
 const dim = (c, v) => c.map(x => x * v);
-const apart = (a, b, stain, s) => stain ? Math.min(C.seenDiff(dim(a, .8), dim(b, .8), s), C.seenDiff(dim(a, .45), dim(b, .45), s)) : C.seenDiff(a, b, s);
+const BLUE = '0,0,255', MAGENTA = '255,0,255', RED = '255,0,0';
+const looks = (a, b) => [[dim(a, .8), dim(b, .8)], [dim(a, .45), dim(b, .45)],
+  ...([BLUE, MAGENTA].every(k => k === String(a) || k === String(b)) ? [[[89, 0, 242], [0, 0, 204]]] : [])]; // faint magenta lying on a blue stain
+const apart = (a, b, stain, s, f = c => c) => stain ? Math.min(...looks(a, b).map(([x, y]) => C.seenDiff(f(x), f(y), s))) : C.seenDiff(a, b, s);
 const guess = info => info.panels.length && (info.light || info.stains.some(c => c[2])) && info.stains.length > 1 ? 'panels' : C.suggest(info);
 // The merged panels can show one channel on its own terms, in a colour the author never used.
-const LEADS = [['red', [255, 0, 0]], ['green', [0, 255, 0]], ['blue', [0, 0, 255]], ['cyan', [0, 255, 255]]];
+const LEADS = [['red', [255, 0, 0]], ['green', [0, 255, 0]], ['blue', [0, 0, 255]], ['cyan', [0, 255, 255]], ['magenta', [255, 0, 255]]];
 function leadsIn(info) {
   const m = info.panels.filter(p => !p.single), fromParts = m.flatMap(p => p.merge ? p.merge.parts.map(q => C.leadOf(q.p.hue)) : []);
   const has = fromParts.length ? fromParts : info.stains.map(c => LEADS.findIndex(l => String(l[1]) === String(c)));
@@ -216,11 +229,26 @@ function offerLead() {
 }
 const clashes = (how, info, sv) => { const [cs, ps, ns] = judged(how, info); return ps.some(([i, j]) => apart(cs[i], cs[j], i >= ns, sv) < LIMIT); };
 // One set of new colours for a whole paper. A colour changes only if it clashes on some page, and then it changes on all of them.
+const close = (a, b) => Math.hypot(...a.map((v, x) => v - b[x])) < 24;
+// A title or bar in a stain's own pure colour. It should follow that stain, not the charts.
+const stainLabel = (c, info) => Math.min(...c) < Math.max(...c) * .2 && info.stains.some(s => hueGap(s, c) < 20);
+// Which stains the figure has, or all the figures in a paper, and whether any of them need new colours.
+function stainPlan(info) {
+  const key = ['stains', S.kind, S.sev].join(); if (paper && paper.plans[key]) return paper.plans[key];
+  const all = (paper ? paper.pages.filter(i => i && guess(i) === 'panels') : [info]), sv = sims(), names = i => i.stains.map(String);
+  const list = all.length ? all : [info], some = k => list.some(i => names(i).includes(k));
+  const out = { magenta: some(MAGENTA) && !some(RED), present: LEADS.map((l, i) => i).filter(i => some(String(LEADS[i][1]))),
+    change: list.some(i => i.panels.some(p => p.merge) || clashes('panels', S.kind === 'm' ? i : { ...i, light: null }, sv)) };
+  return paper ? paper.plans[key] = out : out;
+}
 function paperPlan(pal) {
   const key = [S.kind, S.sev, S.method, pal].join(); if (key in paper.plans) return paper.plans[key];
   const sv = sims(), all = S.method === 'swap' || pal !== 'best', list = [], uses = [];
-  for (const info of paper.pages.filter(Boolean)) {
-    const how = S.method === 'swap' ? 'swap' : guess(info); if (!info.peaks.length || (how !== 'swap' && how !== 'shift')) continue;
+  const kindOf = info => S.method === 'swap' ? 'swap' : guess(info), pages = paper.pages.filter(Boolean).map(i => [kindOf(i), i]);
+  // Charts beside microscopy panels join in last, so their stain labels can be told from colours the charts use.
+  for (let [how, info] of [...pages.filter(p => p[0] !== 'panels'), ...pages.filter(p => p[0] === 'panels')]) {
+    if (how === 'panels') { const all = info; how = 'swap'; info = { peaks: all.light ? all.light.peaks.filter(p => !stainLabel(p.c, all) || list.some(q => close(q.c, p.c))) : [] }; }
+    if (!info.peaks.length || (how !== 'swap' && how !== 'shift')) continue;
     const clash = clashes(how, info, sv); if (how === 'shift' && clash) continue;
     const on = new Set();
     for (const p of info.peaks) {
@@ -245,7 +273,8 @@ function paperPlan(pal) {
 function pagePlan(info, pal) {
   const all = paper && paperPlan(pal); if (!all) return null;
   const gap = (p, c) => Math.hypot(...p.c.map((v, x) => v - c[x]));
-  const k = [...new Set(info.peaks.map(p => all.peaks.reduce((b, c, i) => gap(p, c) < gap(p, all.peaks[b]) ? i : b, 0)).filter((i, n) => gap(info.peaks[n], all.peaks[i]) < 24).map(i => all.of[i]))];
+  const k = [...new Set(info.peaks.map(p => all.peaks.reduce((b, c, i) => gap(p, c) < gap(p, all.peaks[b]) ? i : b, 0)).filter((i, n) => gap(info.peaks[n], all.peaks[i]) < 24)
+    .concat(all.peaks.map((_, i) => i).filter(i => (info.seen || []).some(c => gap({ c }, all.peaks[i]) < 9))).map(i => all.of[i]))];
   return k.length ? { from: k.map(i => all.from[i]), to: k.map(i => all.to[i]) } : null;
 }
 // Everything that decides how one picture is recoloured, worked out from its colours and the settings.
@@ -255,26 +284,32 @@ function decide(info, lead) {
   // Leave a figure alone when this reader has no trouble with it. Rainbow scales mislead everyone, so they always change.
   let clear = S.method === 'auto' && pal === 'best' && used !== 'rainbow' && !info.panels.some(p => p.merge) && !clashes(used, info, sv);
   if (lead >= 0) { used = 'panels'; clear = false; }
-  const shared = used === 'swap' || (clear && used === 'shift') ? pagePlan(info, pal) : null;
-  const matched = clear && !!shared && shared.from.some((c, i) => c !== shared.to[i]);
-  if (matched) { clear = false; used = 'swap'; }
+  const charts = used === 'panels' && info.light ? info.light.peaks : [], stain = used === 'panels' ? stainPlan(info) : null;
+  const shared = used === 'swap' ? pagePlan(info, pal) : clear && used === 'shift' ? pagePlan({ peaks: info.peaks }, pal) : used === 'panels' ? pagePlan({ peaks: charts, seen: info.seen }, pal) : null;
+  // In a paper, stains change on every page or on none.
+  const restain = used === 'panels' && (paper && S.method === 'auto' && pal === 'best' && lead < 0 ? stain.change : !clear);
+  const matched = clear && (restain || (!!shared && shared.from.some((c, i) => c !== shared.to[i])));
+  if (matched) { clear = false; if (used !== 'panels') used = 'swap'; }
   const way = used; if (clear) used = 'none'; else if (S.method === 'auto' && used === 'fluor' && (S.kind === 't' || S.kind === 'm')) used = 'split';
   const scale = C.MAPS[pal] ? pal : C.scaleFor(S.kind);
-  let fn = c => c, stainFn = null;
+  let fn = c => c, stainFn = fn; // colours stay as they are unless a method below changes them
   if (used === 'swap' && info.peaks.length) fn = C.swapper(shared || C.swapPlan(info.peaks, sv, colourSource(pal, info.peaks.length)));
   else if (used === 'rainbow') fn = C.rainbowTo(scale, info.scale);
   else if (used === 'fluor') fn = C.magentaGreen;
   else if (used === 'shift') fn = C.shifter(S.kind, S.sev);
   else if (used === 'split') fn = null;
   else if (used === 'panels') {
-    const at = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [0, 255, 255]].map(String), present = info.stains.map(c => at.indexOf(String(c))).filter(i => i >= 0);
-    stainFn = !C.PALETTES[pal] ? C.restain(S.kind) : C.restain(S.kind, C.stainsFrom(C.PALETTES[pal].map(rgb), present, sv, S.kind));
-    const peaks = info.light ? info.light.peaks : [], pool = C.PALETTES[pal] ? colourSource(pal, 0) : null;
+    if (restain) stainFn = C.restain(S.kind, C.PALETTES[pal] ? C.stainsFrom(C.PALETTES[pal].map(rgb), stain.present, sv, S.kind, stain.magenta) : C.stainSet(S.kind, stain.magenta));
+    const known = shared ? paperPlan(pal).peaks : [], rest = charts.filter(p => !known.some(c => close(c, p.c))), pool = C.PALETTES[pal] ? colourSource(pal, 0) : null;
     // A title or bar in a stain's hue should become that stain's new colour, dark enough to read on white.
     const named = b => { const top = Math.max(...b), low = Math.min(...b), l = C.rgbToLab(stainFn(b.map(v => (v - low) / (top - low || 1) * 255))); return C.labToRgb([Math.max(35, Math.min(60, l[0])), l[1], l[2]]); };
-    if (peaks.length) fn = C.swapper(C.swapPlan(peaks, sv, pool, 20, S.kind === 'm' ? null : named));
+    // In a paper, chart colours belong to the shared plan, so only labels named after a stain change here.
+    const peaks = paper ? rest.filter(p => stainLabel(p.c, info)) : rest, keep = rest.filter(p => !peaks.includes(p)).map(p => p.c);
+    const own = peaks.length && restain ? C.swapPlan(peaks, sv, pool, 20, S.kind === 'm' ? null : named) : { from: peaks.map(p => p.c), to: [] };
+    if (!own.to.length) own.to = own.from;
+    if (shared || charts.length) fn = C.swapper({ from: [...(shared ? shared.from : []), ...own.from, ...keep], to: [...(shared ? shared.to : []), ...own.to, ...keep] });
   }
-  return { used, way, pal, offer, clear, matched, scale, fn, stainFn, leadFn: lead >= 0 ? C.spotlight(S.kind, lead) : stainFn };
+  return { used, way, pal, offer, clear, matched, restain, scale, fn, stainFn, leadFn: lead >= 0 ? C.spotlight(S.kind, lead, stain.magenta || lead === 4) : stainFn };
 }
 // The recoloured copy of a picture, following a decision.
 function paint(src, info, d) {
@@ -283,11 +318,11 @@ function paint(src, info, d) {
   if (d.used === 'panels') C.paintPanels(src, out.data, info.panels, d.stainFn, d.leadFn);
   return out;
 }
-let scale = 'rainbow_d', matched = false, fn = c => c, clear = false, stainFn = null, way = 'none';
+let scale = 'rainbow_d', matched = false, restain = false, fn = c => c, clear = false, stainFn = c => c, way = 'none';
 function update() {
   if (!src) return;
   offerLead(); const d = decide(info, +$('lead').value);
-  ({ used, way, pal, clear, matched, scale, fn, stainFn } = d); offerPalettes(d.offer);
+  ({ used, way, pal, clear, matched, restain, scale, fn, stainFn } = d); offerPalettes(d.offer);
   adapted = paint(src, info, d); draw(); report();
 }
 function draw() {
@@ -335,11 +370,11 @@ const WHY = {
 const pairsOf = a => a.flatMap((x, i) => a.slice(i + 1).map((y, j) => [i, i + 1 + j]));
 const meter = (label, v) => { const i = el('i'), b = el('b'); i.style.width = Math.min(100, v * 2) + '%'; b.style.left = LIMIT * 2 + '%'; return el('div', { className: 'm' }, el('span', { textContent: label }), el('div', { className: 'track' }, i, b), el('span', { textContent: Math.round(v) + (v < LIMIT ? ', confused' : ', distinct') })); };
 function report() {
-  const why = WHY[used]; let extra = '';
+  const why = WHY[used === 'panels' && !restain ? 'swap' : used]; let extra = '';
   const s = sims(), [cols, P, ns] = judged(used === 'none' ? guess(info) : used, info), before = P.map(([i, j]) => apart(cols[i], cols[j], i >= ns, s));
   if (used === 'panels') { const m = info.panels.filter(p => !p.single), k = m.filter(p => p.merge).length; if (k) extra = ` ${k === m.length ? 'The merged panels were' : k + ' of ' + m.length + ' merged panels were'} rebuilt by adding up their separate channel panels, because green plus blue looks the same as cyan in the original merge.`; if (+$('lead').value >= 0) extra += ' In the merged panels, the channel you picked has one strong colour and the others share a quiet one.'; }
   const now = fn ? cols.map((c, i) => i >= ns ? stainFn(c) : fn(c)) : null;
-  const after = now ? P.map(([i, j]) => i < ns ? C.seenDiff(now[i], now[j], s) : Math.min(...[.8, .45].map(v => C.seenDiff(stainFn(dim(cols[i], v)), stainFn(dim(cols[j], v)), s)))) : null;
+  const after = now ? P.map(([i, j]) => i < ns ? C.seenDiff(now[i], now[j], s) : apart(cols[i], cols[j], true, s, stainFn)) : null;
   const nb = before.filter(v => v < LIMIT).length, na = after && after.filter(v => v < LIMIT).length;
   if (used === 'swap' && na) extra = ' This figure has more colours than this reader can separate, so add labels or patterns too.';
   if (used === 'rainbow') extra = scale.startsWith('rainbow') ? ' The new rainbow keeps the same order, with softer edges and clearer greens and yellows. To use a different scale, choose one under New colours from.' : ` The new scale is ${scale}.`;

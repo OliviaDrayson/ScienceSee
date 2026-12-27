@@ -327,12 +327,21 @@ const magentaGreen = c => [c[0], c[1], Math.max(c[0], c[2])];
 // New colours for red, green, blue and cyan signal, found by numerical search so that single stains and their
 // overlaps stay apart for the type and for typical vision. Cyan has its own colour, so it no longer equals green + blue.
 const STAINS = {d: [[0.8, 0.36, 0.32], [1, 0.95, 0], [0.17, 0.38, 1], [0.61, 1, 1]], p: [[0.97, 0.36, 0.29], [0.79, 1, 0], [0.78, 0.14, 1], [0, 1, 1]], t: [[1, 0, 0], [1, 1, 0.16], [0.6, 0.25, 0.96], [0, 1, 1]], all: [[0.87, 0.35, 0.33], [1, 0.95, 0], [0.01, 0.31, 1], [0.39, 1, 1]], m: [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]]};
-// Split a pixel into red, green, blue and cyan signal, then add up the new colours. Brightness of each signal is kept.
+// The same for figures with a magenta stain and no red one. On screen magenta is red plus blue, so without its own colour
+// (the fifth) it would share the new blue and blend into a blue stain such as DAPI.
+const WITH_MAGENTA = { d: [[1, .8, .9], [1, .95, 0], [.17, .38, 1], [.61, 1, 1], [1, .8, .9]], p: [[1, .8, .9], [.79, 1, 0], [.01, .31, 1], [0, 1, 1], [1, .8, .9]], t: [[1, 0, .75], [1, 1, .16], [.2, .5, 1], [0, 1, 1], [1, 0, .75]], all: [[1, .8, .8], [.6, 1, 0], [.17, .38, 1], [.39, 1, 1], [1, .8, .8]], m: Array(5).fill([1, 1, 1]) };
+const stainSet = (kind, magenta) => magenta ? WITH_MAGENTA[kind] : STAINS[kind];
+// How much red, green, blue, cyan and magenta signal a pixel holds, above its grey part w.
+function signals(c, magenta) {
+  const w = Math.min(...c), cy = Math.min(c[1], c[2]) - w, mg = magenta ? Math.min(c[0], c[2]) - w : 0;
+  return [w, [c[0] - w - mg, c[1] - w - cy, c[2] - w - cy - mg, cy, mg]];
+}
+// Split a pixel into its signals, then add up the new colours. Brightness of each signal is kept.
 function restain(kind, S = STAINS[kind]) {
   return c => {
     if (kind === 'm') { const v = Math.max(...c); return [v, v, v]; }
-    const w = Math.min(...c), cy = Math.min(c[1], c[2]) - w, a = [c[0] - w, c[1] - w - cy, c[2] - w - cy, cy];
-    return [0, 1, 2].map(q => clamp(w + a[0] * S[0][q] + a[1] * S[1][q] + a[2] * S[2][q] + a[3] * S[3][q]));
+    const [w, a] = signals(c, S.length > 4);
+    return [0, 1, 2].map(q => clamp(S.reduce((t, s, i) => t + a[i] * s[q], w)));
   };
 }
 
@@ -399,14 +408,15 @@ function matchMerge(img, m, panels) {
   return null;
 }
 
-// Give each stain present (0 red, 1 green, 2 blue, 3 cyan) a colour from a named palette, choosing the set that stays
+// Give each stain present (0 red, 1 green, 2 blue, 3 cyan, 4 magenta) a colour from a named palette, choosing the set that stays
 // furthest apart for this vision. Colours are brightened to full strength, because they sit on black.
-function stainsFrom(palette, present, sims, kind) {
+function stainsFrom(palette, present, sims, kind, magenta) {
+  const base = stainSet(kind, magenta);
   const full = c => { const m = Math.max(...c); return c.map(v => v / m); };
   let pool = palette.filter(c => Math.max(...c) > 60).map(full).filter(c => rgbToLab(c.map(v => v * 255))[0] > 40);
   if (pool.length < present.length) pool = [...pool, [1, 1, 1]];
-  const S = STAINS[kind].map(c => c.slice()); if (pool.length < present.length) return S;
-  const near = pool.map(c => STAINS[kind].map(d => deltaE(rgbToLab(c.map(v => v * 255)), rgbToLab(d.map(v => v * 255)))));
+  const S = base.map(c => c.slice()); if (pool.length < present.length) return S;
+  const near = pool.map(c => base.map(d => deltaE(rgbToLab(c.map(v => v * 255)), rgbToLab(d.map(v => v * 255)))));
   const look = pool.map(c => [0.8, 0.45].flatMap(v => sims.map(s => rgbToLab(s(c.map(x => x * 255 * v))))));
   const gap = look.map(a => look.map(b => Math.min(...a.map((l, i) => deltaE(l, b[i])))));
   let best = null, top = -1e9;
@@ -418,20 +428,21 @@ function stainsFrom(palette, present, sims, kind) {
     pool.forEach((_, i) => { if (!set.includes(i)) pick([...set, i]); });
   };
   pick([]); best.forEach((p, i) => { S[present[i]] = pool[p]; });
+  if (magenta) S[0] = S[4]; // stray red in a magenta stain belongs to it
   return S;
 }
 
 // Make one signal stand out: it gets one strong colour and all the others share a quiet, opposite one.
-// lead: 0 red, 1 green, 2 blue, 3 cyan.
-function spotlight(kind, lead) {
+// lead: 0 red, 1 green, 2 blue, 3 cyan, 4 magenta.
+function spotlight(kind, lead, magenta = lead === 4) {
   const [hi, lo] = kind === 'm' ? [[1, 1, 1], [0.22, 0.22, 0.22]] : kind === 't' ? [[1, 0.3, 0.2], [0, 0.5, 0.55]] : [[1, 0.85, 0], [0.16, 0.3, 0.75]];
   return c => {
-    const w = Math.min(...c), cy = Math.min(c[1], c[2]) - w, a = [c[0] - w, c[1] - w - cy, c[2] - w - cy, cy];
+    const [w, a] = signals(c, magenta); if (magenta) { a[4] += a[0]; a[0] = 0; }
     let rest = w; a.forEach((v, i) => { if (i !== lead) rest += v; }); rest = Math.min(255, rest);
     return hi.map((v, q) => clamp(a[lead] * v + rest * lo[q]));
   };
 }
-const leadOf = hue => { const [r, g, b] = hue; return r > Math.max(g, b) ? 0 : Math.min(g, b) > 0.6 ? 3 : g > b ? 1 : 2; };
+const leadOf = hue => { const [r, g, b] = hue; return r > Math.max(g, b) && !(b > 0.6 && g < 0.5) ? 0 : Math.min(g, b) > 0.6 ? 3 : Math.min(r, b) > 0.6 && g < 0.5 ? 4 : g > b ? 1 : 2; };
 
 // Recolour the panels inside dst. fn and mergeFn are restain() or spotlight() functions.
 function paintPanels(img, dst, panels, fn, mergeFn = fn) {
@@ -487,7 +498,7 @@ const NAMES = Object.entries({ black: '000000', 'dark grey': '505050', grey: '8c
   vermilion: 'd9560c', brown: '80471c', tan: 'cfae80', salmon: 'ee7468', maroon: '6e1a3c' }).map(([n, h]) => [n, rgbToLab(hexToRgb(h))]);
 const nameOf = c => { const l = rgbToLab(c); let b = '', d = 1e9; for (const [n, q] of NAMES) { const e = deltaE(l, q); if (e < d) { d = e; b = n; } } return b; };
 
-const api = { stainsFrom, spotlight, leadOf, tint, restain, findPanels, matchMerge, paintPanels, scaleFor, mainColours, MAPS, PALETTES, hexToRgb, rgbToHex, rgbToLab, labToRgb, deltaE, simulator, vision, seenDiff, analyse, suggest, swapPlan, swapper,
+const api = { stainSet, stainsFrom, spotlight, leadOf, tint, restain, findPanels, matchMerge, paintPanels, scaleFor, mainColours, MAPS, PALETTES, hexToRgb, rgbToHex, rgbToLab, labToRgb, deltaE, simulator, vision, seenDiff, analyse, suggest, swapPlan, swapper,
   shifter, rainbowTo, magentaGreen, table, apply, nameOf, sample };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CVD = api;
 })(typeof window !== 'undefined' ? window : globalThis);
