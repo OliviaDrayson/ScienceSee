@@ -10,7 +10,8 @@ ScienceSee shows a scientific figure next to a version recoloured for a reader w
 - Adapts the colours for weak green, weak red, blue-yellow or no colour vision.
 - Handles charts, rainbow heatmaps and microscopy images in different ways.
 - Zooms both pictures together, names the colour under the pointer and previews how the reader sees each version.
-- Downloads the adapted figure as a PNG.
+- Downloads the adapted figure as a PNG, or the whole adapted paper as a PDF.
+- Keeps colours consistent across a paper.
 - Lists palettes to copy as hex codes, Python or R.
 
 Files you open are processed in your browser and are not uploaded.
@@ -23,6 +24,7 @@ Files you open are processed in your browser and are not uploaded.
 | `js/app.js` | Buttons, menus, zoom, file opening and the built-in examples |
 | `js/engine.js` | Colour blindness simulation and recolouring |
 | `js/pdfjs/` | PDF reader (pdf.js) |
+| `js/pdf-lib/` | PDF writer (pdf-lib) |
 | `fonts/` | Lexend and DM Sans |
 | `images/` | Logo, title and screenshot |
 
@@ -51,6 +53,7 @@ The example figures use made-up data.
 
 - Palettes: Okabe and Ito; Paul Tol; viridis; cividis (Nuñez, Anderton and Renslow); roma (Fabio Crameri, Scientific colour maps); PuOr (Cynthia Brewer, [ColorBrewer](https://colorbrewer2.org/)).
 - [pdf.js](https://mozilla.github.io/pdf.js/) by Mozilla, Apache License 2.0.
+- [pdf-lib](https://pdf-lib.js.org/) by Andrew Dillon, MIT License.
 - [Lexend](https://github.com/googlefonts/lexend) and [DM Sans](https://github.com/googlefonts/dm-fonts), SIL Open Font License 1.1.
 
-The licences for pdf.js and the fonts are in their folders.
+The licences for pdf.js, pdf-lib and the fonts are in their folders.

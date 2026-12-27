@@ -7,7 +7,7 @@ const remember = () => { try { localStorage.setItem('sciencesee', JSON.stringify
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const swatch = c => { const s = el('span', { className: 'sw' }); s.style.background = typeof c === 'string' ? c : hex(c); return s; };
 
-let src = null, adapted = null, info = null, plan = null, used = 'none', pdf = null, page = 1, name = 'figure', job = 0;
+let src = null, adapted = null, info = null, used = 'none', pdf = null, page = 1, name = 'figure', job = 0;
 
 /* ---------- sample figures, drawn here from made-up data ---------- */
 function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
@@ -116,7 +116,7 @@ function openSample(id) {
   job++; own = false; pdf = null; name = id; pagerOn(false); marks(); $('err').textContent = ''; setSource(SAMPLES[id][1]());
 }
 function marks() { $('ex').value = SAMPLES[name] && !own ? name : ''; }
-function pagerOn(on) { paper = null; $('scan').textContent = ''; $('pager').hidden = !on; $('exw').hidden = on; }
+function pagerOn(on) { paper = null; $('scan').textContent = ''; $('pager').hidden = !on; $('savepdf').hidden = !on; $('savepdf').disabled = false; $('save').textContent = on ? 'Download this page (PNG)' : 'Download adapted'; $('exw').hidden = on; }
 const loadScript = u => new Promise((ok, no) => { const s = el('script', { src: u, onload: ok, onerror: () => no(new Error('The PDF reader did not load. Check the connection and try again.')) }); document.head.append(s); });
 async function openFile(f) {
   if (!f) return; const me = ++job; let doc = null; $('err').textContent = 'Opening ' + f.name + '…'; go('compare');
@@ -128,7 +128,7 @@ async function openFile(f) {
       }
       // isEvalSupported:false closes CVE-2024-4367 in this version of pdf.js.
       doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise;
-      if (me !== job) return; pdf = doc; page = 1; name = f.name.replace(/\.[^.]+$/, ''); own = true; marks(); pagerOn(true); await showPage(); $('err').textContent = ''; readPaper(doc);
+      if (me !== job) return; pdf = doc; page = 1; name = f.name.replace(/\.[^.]+$/, ''); own = true; marks(); pagerOn(true); await showPage(); $('err').textContent = ''; reading = readPaper(doc);
     } else {
       const bmp = await createImageBitmap(f); if (me !== job) return;
       pdf = null; name = f.name.replace(/\.[^.]+$/, ''); own = true; pagerOn(false); marks(); $('err').textContent = ''; setSource(bmp);
@@ -137,21 +137,21 @@ async function openFile(f) {
     if (me === job || (doc && doc === pdf)) $('err').textContent = e.name === 'PasswordException' ? 'This PDF needs a password, so it could not be opened.' : 'Could not open ' + f.name + '. ' + (e.message || 'Try a PNG, JPEG or PDF.');
   }
 }
-async function drawPage(doc, n) {
-  const p = await doc.getPage(n), v1 = p.getViewport({ scale: 1 }), v = p.getViewport({ scale: 1900 / Math.max(v1.width, v1.height) });
+async function drawPage(doc, n, size = 1900) {
+  const p = await doc.getPage(n), v1 = p.getViewport({ scale: 1 }), v = p.getViewport({ scale: size / Math.max(v1.width, v1.height) });
   const [c, g] = canvas(Math.round(v.width), Math.round(v.height), '#fff'); await p.render({ canvasContext: g, viewport: v }).promise;
-  return [c, g];
+  return [c, g, v1];
 }
 // Read the colours on every page, so a colour can be changed the same way throughout the paper.
-let paper = null;
+let paper = null, reading = null;
 async function readPaper(doc) {
   const pages = [], say = t => { $('scan').textContent = t; }; paper = null;
-  for (let n = 1; n <= doc.numPages && doc.numPages > 1; n++) {
+  for (let n = 1; n <= doc.numPages; n++) {
     if (doc !== pdf) return; say(`Matching colours across the paper, page ${n} of ${doc.numPages}`);
-    try { const [c, g] = await drawPage(doc, n); pages.push(readColours(g.getImageData(0, 0, c.width, c.height))); } catch { /* a page that cannot be drawn has no colours to match */ }
+    try { const [c, g] = await drawPage(doc, n); pages.push(readColours(g.getImageData(0, 0, c.width, c.height))); } catch { pages.push(null); } // a page that cannot be drawn has no colours to match
     await new Promise(r => setTimeout(r));
   }
-  if (doc !== pdf) return; say(''); paper = { pages, key: '', plan: null }; update();
+  if (doc !== pdf) return; say(''); paper = { pages, plans: {} }; update();
 }
 async function showPage() {
   const me = ++job; $('pno').textContent = 'Page ' + page + ' of ' + pdf.numPages; $('prev').disabled = page <= 1; $('next').disabled = page >= pdf.numPages;
@@ -166,12 +166,12 @@ const viewSim = () => S.kind === 'all' ? C.simulator('d', 100) : C.simulator(S.k
 // Which palettes suit the method in use. A heatmap needs a continuous scale; stains need separate colours.
 const SCALES = ['viridis', 'cividis', 'roma'];
 let pal = 'best';
-function offerPalettes() {
-  const ok = ['best', ...(used === 'rainbow' ? [] : Object.keys(C.PALETTES)), ...(used === 'panels' ? [] : SCALES)];
-  pal = ok.includes(S.pal) ? S.pal : 'best';
+const palettesFor = used => ['best', ...(used === 'rainbow' ? [] : Object.keys(C.PALETTES)), ...(used === 'panels' ? [] : SCALES)];
+function offerPalettes(used) {
+  const ok = palettesFor(used);
   $('pal').replaceChildren(...ok.map(k => new Option(k === 'best' ? 'Best for this reader' : k[0].toUpperCase() + k.slice(1), k))); $('pal').value = pal;
 }
-const colourSource = (count = info.peaks.length) => pal === 'best' ? null : C.PALETTES[pal] ? C.PALETTES[pal].map(rgb).filter(c => Math.max(...c) - Math.min(...c) > 40)
+const colourSource = (pal, count) => pal === 'best' ? null : C.PALETTES[pal] ? C.PALETTES[pal].map(rgb).filter(c => Math.max(...c) - Math.min(...c) > 40)
   : Array.from({ length: Math.max(2, count) }, (_, i, n = Math.max(2, count)) => C.sample(C.MAPS[pal], i / (n - 1) * .94));
 // One full-size grey panel for each channel that holds coloured signal, stacked.
 function splitChannels(d) {
@@ -203,20 +203,23 @@ const apart = (a, b, stain, s) => stain ? Math.min(C.seenDiff(dim(a, .8), dim(b,
 const guess = info => info.panels.length && (info.light || info.stains.some(c => c[2])) && info.stains.length > 1 ? 'panels' : C.suggest(info);
 // The merged panels can show one channel on its own terms, in a colour the author never used.
 const LEADS = [['red', [255, 0, 0]], ['green', [0, 255, 0]], ['blue', [0, 0, 255]], ['cyan', [0, 255, 255]]];
-function offerLead() {
+function leadsIn(info) {
   const m = info.panels.filter(p => !p.single), fromParts = m.flatMap(p => p.merge ? p.merge.parts.map(q => C.leadOf(q.p.hue)) : []);
-  const has = fromParts.length ? fromParts : info.stains.map(c => LEADS.findIndex(l => String(l[1]) === String(c))), old = $('lead').value;
+  const has = fromParts.length ? fromParts : info.stains.map(c => LEADS.findIndex(l => String(l[1]) === String(c)));
   const list = m.length ? LEADS.map((l, i) => [l[0], i]).filter(([, i]) => has.includes(i)) : [];
-  $('leadw').hidden = list.length < 2;
-  $('lead').replaceChildren(new Option('All channels', '-1'), ...(list.length < 2 ? [] : list.map(([n, i]) => new Option('Make ' + n + ' stand out', i))));
+  return list.length < 2 ? [] : list;
+}
+function offerLead() {
+  const list = leadsIn(info), old = $('lead').value; $('leadw').hidden = !list.length;
+  $('lead').replaceChildren(new Option('All channels', '-1'), ...list.map(([n, i]) => new Option('Make ' + n + ' stand out', i)));
   $('lead').value = old; if ($('lead').selectedIndex < 0) $('lead').value = '-1';
 }
 const clashes = (how, info, sv) => { const [cs, ps, ns] = judged(how, info); return ps.some(([i, j]) => apart(cs[i], cs[j], i >= ns, sv) < LIMIT); };
 // One set of new colours for a whole paper. A colour changes only if it clashes on some page, and then it changes on all of them.
-function paperPlan() {
-  const key = [S.kind, S.sev, S.method, pal].join(); if (paper.key === key) return paper.plan;
+function paperPlan(pal) {
+  const key = [S.kind, S.sev, S.method, pal].join(); if (key in paper.plans) return paper.plans[key];
   const sv = sims(), all = S.method === 'swap' || pal !== 'best', list = [], uses = [];
-  for (const info of paper.pages) {
+  for (const info of paper.pages.filter(Boolean)) {
     const how = S.method === 'swap' ? 'swap' : guess(info); if (!info.peaks.length || (how !== 'swap' && how !== 'shift')) continue;
     const clash = clashes(how, info, sv); if (how === 'shift' && clash) continue;
     const on = new Set();
@@ -227,55 +230,65 @@ function paperPlan() {
     }
     uses.push({ on, busy: all || clash });
   }
-  paper.key = key; paper.plan = null;
+  let plan = null;
   if (uses.some(u => u.busy)) {
     const order = list.map((_, i) => i).sort((a, b) => list[b].n - list[a].n), busy = order.map(i => uses.some(u => u.busy && u.on.has(i)));
     // Colours that share a page must stay well apart. Colours that never meet only need to differ a little.
     const need = order.map(i => order.map(j => Math.max(6, ...uses.map(u => u.on.has(i) && u.on.has(j) ? u.busy ? 20 : 12 : 0))));
-    paper.plan = C.swapPlan(order.map(i => list[i]), sv, colourSource(list.length), 20, null, { target: (i, j) => need[i][j], fixed: i => !busy[i], kin: (i, j) => need[i][j] > 6,
+    plan = C.swapPlan(order.map(i => list[i]), sv, colourSource(pal, list.length), 20, null, { target: (i, j) => need[i][j], fixed: i => !busy[i], kin: (i, j) => need[i][j] > 6,
       weight: i => (1 + uses.filter(u => u.on.has(order[i])).length) / 2 }); // so the colour on the fewest pages gives way
-    paper.plan.peaks = order.map(i => list[i].c);
+    plan.peaks = order.map(i => list[i].c);
   }
-  return paper.plan;
+  return paper.plans[key] = plan;
 }
 // The part of the paper's plan that this page uses.
-function pagePlan() {
-  const all = paper && paperPlan(); if (!all) return null;
+function pagePlan(info, pal) {
+  const all = paper && paperPlan(pal); if (!all) return null;
   const gap = (p, c) => Math.hypot(...p.c.map((v, x) => v - c[x]));
   const k = [...new Set(info.peaks.map(p => all.peaks.reduce((b, c, i) => gap(p, c) < gap(p, all.peaks[b]) ? i : b, 0)).filter((i, n) => gap(info.peaks[n], all.peaks[i]) < 24).map(i => all.of[i]))];
   return k.length ? { from: k.map(i => all.from[i]), to: k.map(i => all.to[i]) } : null;
 }
-let scale = 'rainbow_d', matched = false;
-let fn = c => c, clear = false, stainFn = null, way = 'none';
-function update() {
-  if (!src) return;
-  used = S.method === 'auto' ? guess(info) : S.method; if (used === 'panels' && !info.panels.length) used = C.suggest(info);
-  offerLead(); offerPalettes();
-  const lead = +$('lead').value, sv = sims();
+// Everything that decides how one picture is recoloured, worked out from its colours and the settings.
+function decide(info, lead) {
+  const sv = sims(); let used = S.method === 'auto' ? guess(info) : S.method; if (used === 'panels' && !info.panels.length) used = C.suggest(info);
+  const pal = palettesFor(used).includes(S.pal) ? S.pal : 'best', offer = used;
   // Leave a figure alone when this reader has no trouble with it. Rainbow scales mislead everyone, so they always change.
-  clear = S.method === 'auto' && pal === 'best' && used !== 'rainbow' && !info.panels.some(p => p.merge) && !clashes(used, info, sv);
+  let clear = S.method === 'auto' && pal === 'best' && used !== 'rainbow' && !info.panels.some(p => p.merge) && !clashes(used, info, sv);
   if (lead >= 0) { used = 'panels'; clear = false; }
-  const shared = used === 'swap' || (clear && used === 'shift') ? pagePlan() : null;
-  matched = clear && !!shared && shared.from.some((c, i) => c !== shared.to[i]);
+  const shared = used === 'swap' || (clear && used === 'shift') ? pagePlan(info, pal) : null;
+  const matched = clear && !!shared && shared.from.some((c, i) => c !== shared.to[i]);
   if (matched) { clear = false; used = 'swap'; }
-  way = used; if (clear) used = 'none'; else if (S.method === 'auto' && used === 'fluor' && (S.kind === 't' || S.kind === 'm')) used = 'split';
-  scale = C.MAPS[pal] ? pal : C.scaleFor(S.kind);
-  plan = null; fn = c => c;
-  if (used === 'swap' && info.peaks.length) { plan = shared || C.swapPlan(info.peaks, sims(), colourSource()); fn = C.swapper(plan); }
+  const way = used; if (clear) used = 'none'; else if (S.method === 'auto' && used === 'fluor' && (S.kind === 't' || S.kind === 'm')) used = 'split';
+  const scale = C.MAPS[pal] ? pal : C.scaleFor(S.kind);
+  let fn = c => c, stainFn = null;
+  if (used === 'swap' && info.peaks.length) fn = C.swapper(shared || C.swapPlan(info.peaks, sv, colourSource(pal, info.peaks.length)));
   else if (used === 'rainbow') fn = C.rainbowTo(scale, info.scale);
   else if (used === 'fluor') fn = C.magentaGreen;
   else if (used === 'shift') fn = C.shifter(S.kind, S.sev);
-  if (used === 'panels') {
+  else if (used === 'split') fn = null;
+  else if (used === 'panels') {
     const at = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [0, 255, 255]].map(String), present = info.stains.map(c => at.indexOf(String(c))).filter(i => i >= 0);
-    stainFn = pal === 'best' ? C.restain(S.kind) : C.restain(S.kind, C.stainsFrom(C.PALETTES[pal].map(rgb), present, sims(), S.kind));
-    const peaks = info.light ? info.light.peaks : [], pool = C.PALETTES[pal] ? colourSource() : null;
+    stainFn = !C.PALETTES[pal] ? C.restain(S.kind) : C.restain(S.kind, C.stainsFrom(C.PALETTES[pal].map(rgb), present, sv, S.kind));
+    const peaks = info.light ? info.light.peaks : [], pool = C.PALETTES[pal] ? colourSource(pal, 0) : null;
     // A title or bar in a stain's hue should become that stain's new colour, dark enough to read on white.
     const named = b => { const top = Math.max(...b), low = Math.min(...b), l = C.rgbToLab(stainFn(b.map(v => (v - low) / (top - low || 1) * 255))); return C.labToRgb([Math.max(35, Math.min(60, l[0])), l[1], l[2]]); };
-    if (peaks.length) { plan = C.swapPlan(peaks, sims(), pool, 20, S.kind === 'm' ? null : named); fn = C.swapper(plan); }
-    adapted = new ImageData(src.width, src.height); C.apply(src.data, adapted.data, C.table(fn)); C.paintPanels(src, adapted.data, info.panels, stainFn, lead >= 0 ? C.spotlight(S.kind, lead) : stainFn);
-  } else if (used === 'split') { adapted = splitChannels(src); fn = null; }
-  else { adapted = new ImageData(src.width, src.height); C.apply(src.data, adapted.data, C.table(fn)); }
-  draw(); report();
+    if (peaks.length) fn = C.swapper(C.swapPlan(peaks, sv, pool, 20, S.kind === 'm' ? null : named));
+  }
+  return { used, way, pal, offer, clear, matched, scale, fn, stainFn, leadFn: lead >= 0 ? C.spotlight(S.kind, lead) : stainFn };
+}
+// The recoloured copy of a picture, following a decision.
+function paint(src, info, d) {
+  if (d.used === 'split') return splitChannels(src);
+  const out = new ImageData(src.width, src.height); C.apply(src.data, out.data, C.table(d.fn));
+  if (d.used === 'panels') C.paintPanels(src, out.data, info.panels, d.stainFn, d.leadFn);
+  return out;
+}
+let scale = 'rainbow_d', matched = false, fn = c => c, clear = false, stainFn = null, way = 'none';
+function update() {
+  if (!src) return;
+  offerLead(); const d = decide(info, +$('lead').value);
+  ({ used, way, pal, clear, matched, scale, fn, stainFn } = d); offerPalettes(d.offer);
+  adapted = paint(src, info, d); draw(); report();
 }
 function draw() {
   if (!src) return;
@@ -433,14 +446,84 @@ const probe = e => {
   $('read').replaceChildren(swatch(a), ` Original: ${C.nameOf(a)} ${hex(a)} `, ...(used === 'split' ? [] : [swatch(b), ` Adapted: ${C.nameOf(b)} ${hex(b)}`]));
 };
 for (const id of ['cl', 'cr']) { $(id).addEventListener('pointermove', probe); $(id).addEventListener('pointerdown', probe); }
+function download(blob, file) {
+  const url = URL.createObjectURL(blob), a = el('a', { href: url, download: file });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
 $('save').hidden = false;
 $('save').onclick = () => {
-  const [c, g] = canvas(adapted.width, adapted.height, '#fff'); g.putImageData(adapted, 0, 0);
-  c.toBlob(b => {
-    const url = URL.createObjectURL(b), a = el('a', { href: url, download: `${name}${pdf ? '-page-' + page : ''}-adapted.png` });
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
-  });
+  const [c, g] = canvas(adapted.width, adapted.height, '#fff'), file = `${name}${pdf ? '-page-' + page : ''}-adapted.png`; g.putImageData(adapted, 0, 0);
+  c.toBlob(b => download(b, file));
 };
+
+/* ---------- the whole paper as a PDF ---------- */
+const jpeg = async c => new Uint8Array(await (await new Promise(ok => c.toBlob(ok, 'image/jpeg', .93))).arrayBuffer());
+// Fit a picture of another shape, such as separate channels, onto the page.
+function fitTo(a, w, h) {
+  const [c, g] = canvas(w, h, '#fff'), [t, q] = canvas(a.width, a.height, '#fff'), k = Math.min(w / a.width, h / a.height); q.putImageData(a, 0, 0);
+  g.imageSmoothingQuality = 'high'; g.drawImage(t, (w - a.width * k) / 2, (h - a.height * k) / 2, a.width * k, a.height * k); return g.getImageData(0, 0, w, h);
+}
+// Which pixels to cover: the changed ones and a thin rim, so no original colour shows at the edges. Null if nothing changed.
+function changed(a, b) {
+  const { width: w, height: h } = a, m = new Uint8Array(w * h), R = 2; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+    if (Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) < 4) continue;
+    const l = Math.max(0, x - R), r = Math.min(w - 1, x + R), t = Math.max(0, y - R), u = Math.min(h - 1, y + R);
+    for (let v = t; v <= u; v++) m.fill(255, v * w + l, v * w + r + 1);
+    if (l < x0) x0 = l; if (r > x1) x1 = r; if (t < y0) y0 = t; if (u > y1) y1 = u;
+  }
+  return x1 < 0 ? null : { m, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+// Paint the changed pixels over the original page. Its text stays underneath, so it can still be searched and copied.
+async function cover(out, sheet, a, box) {
+  const L = window.PDFLib, N = L.PDFName, W = a.width, n = box.w * box.h, col = new Uint8Array(n * 3), mask = new Uint8Array(n);
+  for (let y = 0, k = 0; y < box.h; y++) for (let x = 0; x < box.w; x++, k++) { const i = (y + box.y) * W + x + box.x; mask[k] = box.m[i]; for (let q = 0; q < 3; q++) col[k * 3 + q] = a.data[i * 4 + q]; }
+  const dict = space => ({ Type: 'XObject', Subtype: 'Image', Width: box.w, Height: box.h, BitsPerComponent: 8, ColorSpace: space });
+  const soft = out.context.register(out.context.flateStream(mask, dict('DeviceGray')));
+  let pic = out.context.flateStream(col, dict('DeviceRGB')), ref;
+  if (pic.getContentsSize() > 2e6) { // photos are far smaller as JPEG
+    const [c, g] = canvas(box.w, box.h, '#fff'); g.putImageData(a, -box.x, -box.y);
+    const j = await out.embedJpg(await jpeg(c)); await j.embed(); ref = j.ref; pic = out.context.lookup(ref);
+  } else ref = out.context.register(pic);
+  pic.dict.set(N.of('SMask'), soft);
+  const me = sheet.getMediaBox(), cr = sheet.getCropBox(), x = Math.max(me.x, cr.x), y = Math.max(me.y, cr.y), w = Math.min(me.x + me.width, cr.x + cr.width) - x, h = Math.min(me.y + me.height, cr.y + cr.height) - y;
+  const turn = ((sheet.getRotation().angle % 360) + 360) % 360;
+  // From a place on the page as shown (0 to 1, from the top left) to the PDF's own coordinates.
+  const at = (u, v) => turn === 90 ? [x + v * w, y + u * h] : turn === 180 ? [x + (1 - u) * w, y + v * h] : turn === 270 ? [x + (1 - v) * w, y + (1 - u) * h] : [x + u * w, y + (1 - v) * h];
+  const l = box.x / W, r = (box.x + box.w) / W, t = box.y / a.height, b = (box.y + box.h) / a.height, o = at(l, b), p = at(r, b), q = at(l, t);
+  sheet.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix(p[0] - o[0], p[1] - o[1], q[0] - o[0], q[1] - o[1], o[0], o[1]), L.drawObject(sheet.node.newXObject('Adapted', ref)), L.popGraphicsState());
+}
+async function savePaper() {
+  const doc = pdf, file = name + '-adapted.pdf', gone = () => doc !== pdf, say = t => { if (!gone()) $('scan').textContent = t; };
+  $('savepdf').disabled = true; $('err').textContent = '';
+  try {
+    await reading; if (gone()) return;
+    // Settle every page first, so changing a setting part way cannot mix two sets of colours.
+    const lead = +$('lead').value, pages = paper.pages, plans = pages.map(i => i && decide(i, leadsIn(i).some(l => l[1] === lead) ? lead : -1));
+    say('Making your PDF');
+    if (!window.PDFLib) await loadScript('js/pdf-lib/pdf-lib.min.js');
+    let out, locked = false, count = 0;
+    try { out = await window.PDFLib.PDFDocument.load(await doc.getData(), { updateMetadata: false }); if (out.getPageCount() !== doc.numPages) throw 0; }
+    catch { out = await window.PDFLib.PDFDocument.create(); locked = true; } // a protected file cannot be edited, so its pages are saved as pictures
+    for (let n = 1; n <= doc.numPages; n++) {
+      const i = pages[n - 1], d = plans[n - 1]; if (!locked && (!d || d.used === 'none')) continue;
+      say(`Making your PDF, page ${n} of ${doc.numPages}`); await new Promise(r => setTimeout(r));
+      // Panels were measured at the usual size. Everything else can be drawn sharper.
+      const [c, g, v] = await drawPage(doc, n, d && ['panels', 'split'].includes(d.used) ? 1900 : 2800); if (gone()) return;
+      const a = g.getImageData(0, 0, c.width, c.height); let b = d ? paint(a, i, d) : a;
+      if (b.width !== a.width || b.height !== a.height) b = fitTo(b, a.width, a.height);
+      const box = changed(a, b); if (box) count++;
+      if (locked) { g.putImageData(b, 0, 0); out.addPage([v.width, v.height]).drawImage(await out.embedJpg(await jpeg(c)), { x: 0, y: 0, width: v.width, height: v.height }); }
+      else if (box) await cover(out, out.getPage(n - 1), b, box);
+    }
+    if (!count) { say('This reader can tell the colours in this paper apart, so there is nothing to change.'); return; }
+    const bytes = await out.save(); if (gone()) return;
+    download(new Blob([bytes], { type: 'application/pdf' }), file);
+    say(`Saved, with ${count} of ${doc.numPages} pages changed.` + (locked ? ' This PDF is protected, so its pages were saved as pictures.' : ''));
+  } catch (e) { if (!gone()) { say(''); $('err').textContent = 'The PDF could not be made. ' + (e.message || ''); } }
+  finally { if (!gone()) $('savepdf').disabled = false; }
+}
+$('savepdf').onclick = savePaper;
 // The About page example, made with the same engine as the Compare page.
 function demo() {
   const red = '#d62728', green = '#2ca02c', [c, g] = canvas(660, 520, '#fff'), r = rng(11);

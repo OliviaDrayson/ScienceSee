@@ -18,7 +18,7 @@ p{margin:0 0 12px;max-width:68ch}a{color:var(--link)}
 button,select,input,textarea,.file{font:inherit;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:22px;min-height:44px;padding:8px 18px}
 textarea{border-radius:14px;width:100%;min-height:80px}
 button,.file,select{cursor:pointer}button:not(:disabled):hover,select:hover{border-color:var(--fill)}
-button:disabled{opacity:.45;cursor:default}[hidden]{display:none!important}
+.main{background:var(--yel);border-color:var(--yel);color:#14161c;font-weight:600}button:disabled{opacity:.45;cursor:default}[hidden]{display:none!important}
 .file{background:var(--yel);color:#14161c;border-color:var(--yel);font-weight:600;font-size:15px;display:inline-flex;align-items:center;white-space:nowrap}.file:hover{background:#ffcb5e}
 .file input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
 :focus-visible,.file:focus-within{outline:3px solid var(--ink);outline-offset:2px}
@@ -102,14 +102,14 @@ h1 a{display:flex;align-items:center;gap:10px}.slim{display:none}
 <div class="card"><label class="zone"><input type="file" id="file2" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf">
 <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 42V10M19 23l13-13 13 13M8 42v8a6 6 0 0 0 6 6h36a6 6 0 0 0 6-6v-8"/></svg>
 <strong><span class="mouse">Drag a figure or paper here</span><span class="touch">Add a figure or paper</span></strong><span class="or"><span class="mouse">or <u>click to upload</u></span><span class="touch"><u>Tap to upload</u></span></span>
-<span class="kinds"><b>One figure:</b> PNG, JPEG, WebP or GIF<br><b>A whole paper:</b> PDF, adapted page by page</span></label>
+<span class="kinds"><b>One figure:</b> PNG, JPEG, WebP or GIF<br><b>A whole paper:</b> PDF, with every page adapted</span></label>
 <div class="row under"><span>Your file stays in your browser and is not sent to a server.</span><button class="link" id="tryex">Try an example figure</button></div>
 <div class="row top"><label class="check"><input type="checkbox" id="vsim">Preview as this reader sees it</label><div class="row zoom" role="group" aria-label="Zoom both pictures"><button id="zout" aria-label="Zoom out">−</button><span id="zv">100%</span><button id="zin" aria-label="Zoom in">+</button><button id="zfit">Fit</button></div></div>
 <div class="panes"><figure><figcaption id="capl">Original</figcaption><div class="pan" id="pl" tabindex="0" aria-label="Original figure"><canvas id="cl"></canvas></div></figure>
 <figure><figcaption id="capr">Adapted</figcaption><div class="pan" id="pr" tabindex="0" aria-label="Adapted figure"><canvas id="cr"></canvas></div></figure></div>
 <div class="row bar"><div class="row" id="pager" hidden><button id="prev" aria-label="Previous page">Back</button><span id="pno"></span><button id="next" aria-label="Next page">Next</button><span id="scan" role="status"></span></div>
 <div class="row" id="exw"><select id="ex" aria-label="Example figure"></select></div>
-<label class="row" id="leadw" hidden>Merged panels<select id="lead"></select></label><div class="row"><button id="save" hidden>Download adapted</button></div></div>
+<label class="row" id="leadw" hidden>Merged panels<select id="lead"></select></label><div class="row"><button id="save" hidden>Download adapted</button><button id="savepdf" class="main" hidden>Download whole paper (PDF)</button></div></div>
 <p id="err" role="alert"></p></div>
 </div></section>
 <section class="band result"><div class="in"><p class="res" id="rh" role="status"></p><p id="read" class="note">Tap a picture to name a colour. Double-click or pinch to zoom, and drag to move.</p></div></section>
@@ -133,7 +133,7 @@ h1 a{display:flex;align-items:center;gap:10px}.slim{display:none}
 <section class="band"><div class="in"><h2>How to use it</h2>
 <ol class="steps"><li><h3>Say how the reader sees colour</h3><p>On the <a href="#compare">Compare</a> page, pick a type from the list. If you are checking your own figure for other people, choose “Not sure, or several readers”.</p></li>
 <li><h3>Add a figure or a paper</h3><p>Drag a file onto the box, or click to choose one. Use an image for a single figure, or a PDF for a whole paper and move through its pages.</p></li>
-<li><h3>Compare and download</h3><p>The original and adapted versions appear side by side. Download the adapted figure, or the PDF page you are on, as a PNG.</p></li></ol>
+<li><h3>Compare and download</h3><p>The original and adapted versions appear side by side. Download a figure as a PNG. For a paper, download the whole thing as a new PDF, or just the page you are on.</p></li></ol>
 <div class="two how"><div><h3>Useful extras</h3><ul class="l">
 <li><strong>Preview as this reader sees it</strong> shows both versions through the reader’s eyes.</li>
 <li><strong>Zoom</strong> with the buttons, a double-click or a pinch. Both pictures move together.</li>
