@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>ScienceSee</title>
-<meta name="description" content="See a scientific figure beside a version recoloured for a chosen type of colour blindness, and copy colour-blind friendly palettes.">
+<meta name="description" content="Recolour a scientific figure or a whole PDF paper so it is clear to colour-blind readers. For colour-blind people and anyone making their science more accessible.">
 <link rel="icon" type="image/png" href="images/logo.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="fonts/fonts.css">
@@ -66,8 +66,13 @@ ul.l{list-style:none;padding:0;margin:0}ul.l>li{border-top:1px solid var(--line)
 .strip{display:flex;height:60px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}.strip span{flex:1}
 .foot{background:var(--blue);color:#fff;font-size:15px;text-align:center;padding:18px 16px}
 h1 a{display:flex;align-items:center;gap:10px}.slim{display:none}
-.hero{color:#fff;padding-bottom:clamp(22px,3vw,38px)}.hero h2{max-width:15em}.hero p{font-size:18px;max-width:38em;margin-bottom:20px}.hero :focus-visible{outline-color:#fff}
-.btn{display:inline-flex;align-items:center;min-height:48px;padding:10px 24px;border-radius:24px;border:1.5px solid #fff;color:#fff;font:600 16px Lexend,sans-serif;text-decoration:none}.btn:hover{background:#ffffff26}.btn.yel{background:var(--yel);border-color:var(--yel);color:#14161c}.btn.yel:hover{background:#ffcb5e}
+.hero{color:#fff;padding-bottom:clamp(26px,3.4vw,44px);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,3vw,40px) clamp(28px,5vw,72px);align-items:center}.pitch p{font:500 clamp(22px,2.5vw,32px)/1.35 Lexend,sans-serif;letter-spacing:-.01em;margin:0}
+.upload{background:var(--bg);color:var(--ink);border-radius:20px;padding:clamp(20px,2.6vw,32px)}.upload ul{list-style:none;margin:0 0 12px;padding:0}.upload .note{margin:0}.drophint{text-align:center;margin:10px 0 16px}
+.file.big{display:flex;justify-content:center;text-align:center;white-space:normal;min-height:76px;border-radius:38px;padding:14px 24px;font-size:clamp(20px,2vw,24px);line-height:1.2;position:relative}
+.who{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px clamp(28px,5vw,72px);border-top:1.5px solid #ffffff59;padding-top:22px}.who p{margin:0}.who a{color:#fff}.who :focus-visible{outline-color:#fff}
+body.home header .file{display:none}
+@media(hover:none){.drophint{display:none}.upload ul{margin-top:16px}}
+@media(max-width:760px){.hero,.who{grid-template-columns:minmax(0,1fr)}}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.trio figure{display:flex;flex-direction:column;justify-content:space-between}.trio canvas{border:1px solid var(--line)}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px clamp(24px,4vw,56px);margin:22px 0 14px}.stats strong{display:block;font:600 clamp(34px,5vw,56px)/1.1 Lexend,sans-serif;letter-spacing:-.02em;margin-bottom:8px}.result a{color:#1f2f73}.result :focus-visible{outline-color:#14161c}.stats p{max-width:30em}.lede{font-size:18px;margin:0}
 .steps{list-style:none;counter-reset:n;padding:0;margin:26px 0 44px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px clamp(24px,3vw,44px)}.steps li{counter-increment:n}.steps li::before{content:counter(n);display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#4059ad;color:#fff;font:600 22px Lexend,sans-serif;margin-bottom:14px}.steps li:nth-child(2)::before{background:var(--yel);color:#14161c}.steps li:nth-child(3)::before{background:var(--pale);color:#14161c}.steps p,.how p{margin-bottom:10px}
@@ -78,16 +83,20 @@ h1 a{display:flex;align-items:center;gap:10px}.slim{display:none}
 @media(max-width:680px){.trio,.stats{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.panes{grid-template-columns:minmax(0,1fr)}.m{grid-template-columns:4em 1fr 8.5em}.ask select{padding-inline:14px 8px;font-size:16px}}
 @media(prefers-reduced-motion:reduce){summary::before{transition:none}}
-</style></head><body>
+</style></head><body class="home">
 <div id="drop" hidden>Drop to open</div>
 <header class="band"><div class="in"><h1><a href="#home"><img src="images/logo.png" alt="" width="56" height="56"><img src="images/title.png" alt="ScienceSee" width="214" height="30"></a></h1>
 <nav aria-label="Views"><a href="#home">Home</a><a href="#compare">Compare</a><a href="#palettes">Palettes</a></nav>
 <label class="file"><span>Open <span class="wide">image or PDF</span><span class="slim">file</span></span><input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"></label></div></header>
 <main id="vhome">
 <section class="band work"><div class="in">
-<div class="hero"><h2>Scientific figures, adapted for colour-blind readers</h2>
-<p>ScienceSee shows a figure next to a version recoloured for your type of colour blindness. It also has palettes for people making figures.</p>
-<div class="row"><a class="btn yel" href="#compare">Adapt a figure</a><a class="btn" href="#palettes">Browse palettes</a></div></div>
+<div class="hero"><div class="pitch"><p>ScienceSee recolours scientific figures so they are clear to colour-blind readers. Open a single figure or a whole paper, and see the original and adapted versions side by side.</p></div>
+<div class="upload"><label class="file big"><span>Upload a figure or paper</span><input type="file" id="file2" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" aria-describedby="uphint"></label>
+<div id="uphint"><p class="drophint">or drop a file anywhere on this page</p>
+<ul><li><strong>One figure:</strong> PNG, JPEG, WebP or GIF</li><li><strong>A whole paper:</strong> PDF, adapted page by page</li></ul>
+<p class="note">Your file stays in your browser and is not sent to a server.</p></div></div>
+<div class="who"><div><h3>If you’re colour-blind</h3><p>Open a paper you’re reading and get colours you can tell apart. <a href="#compare">Try an example figure</a></p></div>
+<div><h3>If you make or share science</h3><p>Check how your figures look to colour-blind readers, and make them more accessible. <a href="#palettes">Browse palettes</a></p></div></div></div>
 <div class="card"><div class="trio" id="demo"></div>
 <p class="note" style="margin:14px 0 0;max-width:none">Made-up data. The reader here has the strongest form of the most common type, weak green vision. The new colours come from the Tol muted palette.</p></div>
 </div></section>
@@ -96,7 +105,7 @@ h1 a{display:flex;align-items:center;gap:10px}.slim{display:none}
 <div><strong>1 in 8 images</strong><p>in a sample of nearly 5,000 from the journal eLife was judged hard to read for people with deuteranopia, the strongest form of weak green vision. <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11390107/">Stevens and colleagues, 2024</a></p></div></div>
 <p class="lede">If two groups in a chart look the same, a reader can miss the result or misread it. ScienceSee helps with papers that are already out, and helps authors avoid the problem in new ones.</p></div></section>
 <section class="band"><div class="in"><h2>How it works</h2>
-<ol class="steps"><li><h3>Open a figure</h3><p>Choose an image or a PDF. It is processed in your browser and is not uploaded.</p></li>
+<ol class="steps"><li><h3>Open a figure</h3><p>Choose an image of one figure, or a whole paper as a PDF. It is processed in your browser and is not uploaded.</p></li>
 <li><h3>Say how you see colour</h3><p>Pick your type from the list. If you don’t know it, the Compare page links to a free test.</p></li>
 <li><h3>Compare the two versions</h3><p>Zoom into both together, tap a spot to name its colour, and download the adapted figure.</p></li></ol>
 <div class="two how"><div><h3>What happens to the colours</h3><ul class="l">

@@ -330,6 +330,7 @@ $('testb').onclick = () => { const t = $('test'); t.hidden = !t.hidden; $('testb
 function go(v) { if (location.hash !== '#' + v) location.hash = v; show(); }
 function show() {
   const v = ['compare', 'palettes'].find(k => location.hash === '#' + k) || 'home';
+  document.body.classList.toggle('home', v === 'home');
   for (const k of ['home', 'compare', 'palettes']) $('v' + k).hidden = k !== v;
   for (const a of document.querySelectorAll('nav a')) if (a.hash === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   if (v === 'compare' && src) layout();
@@ -344,7 +345,7 @@ for (const id of ['kind', 'method', 'pal']) $(id).addEventListener('change', () 
 $('sev').addEventListener('input', () => change('sev'));
 $('vsim').addEventListener('change', () => { S.sim = $('vsim').checked; remember(); draw(); });
 $('ncat').addEventListener('input', () => { if (+$('ncat').value >= 2) palettes(); }); $('mine').addEventListener('input', checkMine);
-$('file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
+for (const id of ['file', 'file2']) $(id).addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
 $('prev').onclick = () => page > 1 && turn(-1); $('next').onclick = () => pdf && page < pdf.numPages && turn(1);
 addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])][0]; if (f) openFile(f); });
 addEventListener('dragover', e => { e.preventDefault(); $('drop').hidden = false; });
