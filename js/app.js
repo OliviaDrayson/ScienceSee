@@ -326,11 +326,13 @@ function checkMine() {
 $('ex').append(Object.assign(new Option('Try an example', ''), { disabled: true }), ...Object.entries(SAMPLES).map(([id, [t]]) => new Option('Example: ' + t.toLowerCase(), id)));
 $('ex').addEventListener('change', () => SAMPLES[$('ex').value] && openSample($('ex').value));
 $('testb').onclick = () => { const t = $('test'); t.hidden = !t.hidden; $('testb').setAttribute('aria-expanded', String(!t.hidden)); };
-// Two views, on the hash so each can be linked to.
+// Three views, on the hash so each can be linked to. Home is the first.
 function go(v) { if (location.hash !== '#' + v) location.hash = v; show(); }
 function show() {
-  const p = location.hash === '#palettes'; $('vpalettes').hidden = !p; $('vcompare').hidden = p;
-  for (const a of document.querySelectorAll('nav a')) if ((a.hash === '#palettes') === p) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  const v = ['compare', 'palettes'].find(k => location.hash === '#' + k) || 'home';
+  for (const k of ['home', 'compare', 'palettes']) $('v' + k).hidden = k !== v;
+  for (const a of document.querySelectorAll('nav a')) if (a.hash === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  if (v === 'compare' && src) layout();
 }
 addEventListener('hashchange', () => { show(); scrollTo(0, 0); }); show();
 for (const id of ['kind', 'sev', 'method']) { $(id).value = S[id]; if ($(id).value !== String(S[id])) S[id] = $(id).value; }
@@ -379,5 +381,19 @@ $('save').onclick = () => {
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
   });
 };
-palettes(); checkMine(); sevText(); openSample(SAMPLES[S.sample] ? S.sample : 'lines');
+// The home page example, made with the same engine as the Compare page.
+function demo() {
+  const red = '#d62728', green = '#2ca02c', [c, g] = canvas(660, 520, '#fff'), r = rng(11);
+  g.strokeStyle = '#999'; g.lineWidth = 3; g.beginPath(); g.moveTo(56, 84); g.lineTo(56, 464); g.lineTo(630, 464); g.stroke();
+  const dot = (x, y, col, z = 11) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, z, 0, 7); g.fill(); };
+  for (let i = 0; i < 44; i++) { const t = r(), a = i % 2; dot(90 + t * 500, (a ? 400 - t * 270 : 250 + t * 130) + (r() - .5) * 90, a ? red : green); }
+  dot(70, 40, red); text(g, 'Treated', 92, 50, 30); dot(250, 40, green); text(g, 'Control', 272, 50, 30); text(g, 'Dose', 343, 504, 28, 'center');
+  const o = g.getImageData(0, 0, 660, 520), cols = [red, green].map(rgb), swap = C.swapper(C.swapPlan(cols.map(c => ({ c })), C.vision('d', 100), C.PALETTES['Tol muted'].map(rgb).filter(c => Math.max(...c) - Math.min(...c) > 40))), see = C.simulator('d', 100);
+  const list = [['Original figure', null], ['What a colour-blind reader sees', see], ['Adapted, as the same reader sees it', p => see(swap(p))]];
+  $('demo').replaceChildren(...list.map(([t, f]) => {
+    const [k, q] = canvas(660, 520, '#fff'), d = new ImageData(660, 520); if (f) C.apply(o.data, d.data, C.table(f)); q.putImageData(f ? d : o, 0, 0);
+    k.setAttribute('role', 'img'); k.setAttribute('aria-label', t + ': scatter plot of a treated and a control group'); return el('figure', {}, el('figcaption', { textContent: t }), k);
+  }));
+}
+demo(); palettes(); checkMine(); sevText(); openSample(SAMPLES[S.sample] ? S.sample : 'lines');
 }
